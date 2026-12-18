@@ -1,5 +1,7 @@
 # BRIDGER — Master Product & Engineering Handoff
 
+> Note (19 Dec 2026): the product tagline is now “Agentic Governance System for Public Service”. This planning document is kept as originally written; CLAUDE.md records later decisions.
+
 **Version:** 1.1 | **Date:** 18 December 2026 | **Status:** Build-ready specification; implementation not yet verified  
 **Competition:** Kwara AI Summit 2.0 AI Hackathon, Govern — AI for Public Services  
 **Theme:** Agentic AI: Building Skills, Creating Wealth  

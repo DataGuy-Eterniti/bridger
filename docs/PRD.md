@@ -2,6 +2,8 @@
 
 # **PRODUCT REQUIREMENTS DOCUMENT (PRD)**
 
+> Note (19 Dec 2026): the product tagline is now “Agentic Governance System for Public Service”. This planning document is kept as originally written; CLAUDE.md records later decisions.
+
 # **BRIDGER**
 
 ### **Autonomous Agentic AI for Government Interoperability**
