@@ -69,7 +69,7 @@ function Footer() {
         <div className="p-6 sm:p-8">
           <img src={logoFor(theme)} alt="Bridger" className="h-7 w-auto" />
           <p className="mt-4 max-w-md text-[14px] text-steel">
-            <span className="text-text">Connecting government systems without replacing them.</span> Prototype built for the
+            <span className="text-text">Agentic Governance System for Public Service.</span> Bridger connects existing agency systems without replacing them. Prototype built for the
             Kwara AI Summit 2.0 hackathon. Every agency integration is simulated with synthetic records; no real government
             API was accessed and no endorsement is implied.
           </p>

@@ -58,7 +58,7 @@ describe("App", () => {
       "/api/public/stats": [200, PUBLIC_STATS],
     });
     render(<App />);
-    expect(await screen.findByRole("heading", { level: 1, name: /Agentic coordination for government systems/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /Agentic Governance System for Public Service/ })).toBeInTheDocument();
     expect(screen.getByText("Kwara AI Summit 2.0 · Govern track")).toBeInTheDocument();
     for (const id of ["problem", "how", "portals", "safety", "results", "faq"]) {
       expect(document.getElementById(id)).not.toBeNull();

@@ -5,12 +5,12 @@ colorTo: blue
 sdk: docker
 app_port: 7860
 pinned: false
-short_description: Agentic coordination for government systems
+short_description: Agentic Governance System for Public Service
 ---
 
 # Bridger
 
-**Agentic AI for Government Interoperability: connecting government systems without replacing them.**
+**Agentic Governance System for Public Service.**
 
 Bridger is an AI coordination layer for government services. When revenue, inspection and licensing records disagree
 (state revenue KW-IRS, the Vehicle Inspection Office and the FRSC), Bridger investigates over each agency's API,

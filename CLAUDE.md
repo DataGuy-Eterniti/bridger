@@ -265,6 +265,11 @@ It never issues a licence, collects money or changes any other field.
 
 ## Brand (overrides handoff §8 — participant chose a new identity on 18 Dec)
 
+- Official tagline (participant decision 19 Dec 00:00): **"Agentic Governance System for Public Service"**. It replaces "Connecting government
+  systems without replacing them." (and the interim "Agentic coordination for government systems" / "Agentic AI for
+  Government Interoperability" lines). "without replacing them" may stay as supporting body copy, never as the tagline.
+  Used in the landing h1, footer, `<title>`/meta/Open Graph, llms.txt, README, Spaces README, SUBMISSION title.
+  `docs/assets/bridger-banner.svg` is the participant's own banner (new palette + tagline); do not edit it.
 - Logo files: `frontend/public/brand/` (from Bridger-logo-kit.zip; shapes never redrawn). M6f warm copies (colours
   only, shapes verified identical): light `primary-horizontal-teal.svg` / `symbol-teal.svg` (ink #0B2328, nodes teal
   #0E5A63); dark `primary-horizontal-lime.svg` / `symbol-lime.svg` (#EEF3EE, nodes lime #D4F53C); favicon

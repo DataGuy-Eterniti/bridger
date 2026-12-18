@@ -1,6 +1,6 @@
 # Bridger
 
-> Agentic AI coordination layer for government services. Built for the Kwara AI Summit 2.0 hackathon
+> Agentic Governance System for Public Service. An agentic AI coordination layer for government services, built for the Kwara AI Summit 2.0 hackathon
 > (Govern track) by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti), using Claude Code as the implementation agent.
 
 ## What it is

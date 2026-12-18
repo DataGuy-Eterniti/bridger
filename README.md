@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/bridger-banner.svg" alt="Bridger — Connecting government systems without replacing them." width="100%">
+  <img src="docs/assets/bridger-banner.svg" alt="Bridger — Agentic Governance System for Public Service" width="100%">
 </p>
 
 <p align="center">
@@ -31,6 +31,8 @@
 ---
 
 ## ◼ What Bridger does
+
+**Bridger: Agentic Governance System for Public Service.**
 
 **Bridger is an agentic AI coordination layer for government services.** It sits between existing agency systems, here a state revenue service, a vehicle inspection office and a federal licensing authority, and does the work that usually falls between them. When their records disagree, it investigates, checks the evidence, resolves routine cases it is authorised to fix, recovers from outages and hands everything else to the responsible agency with a full audit trail.
 
@@ -257,6 +259,6 @@ Built during the **Kwara AI Summit 2.0 AI Hackathon** (18–19 December 2026), o
 ---
 
 <p align="center">
-  <sub>BRIDGER · Agentic AI for Government Interoperability · Kwara AI Summit 2.0 · Ilorin, Nigeria</sub><br>
+  <sub>BRIDGER · Agentic Governance System for Public Service · Kwara AI Summit 2.0 · Ilorin, Nigeria</sub><br>
   <sub>Built by Adeniji Elijah Adetomiwa (<a href="https://github.com/DataGuy-Eterniti">@DataGuy-Eterniti</a>)</sub>
 </p>

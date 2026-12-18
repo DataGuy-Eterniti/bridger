@@ -166,7 +166,7 @@ export default function Landing() {
         <div className="relative z-10">
         <div className="flex justify-center"><Pill>Kwara AI Summit 2.0 · Govern track</Pill></div>
         <h1 className="mx-auto mt-8 max-w-4xl text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] text-text sm:text-[56px] lg:text-[72px]">
-          Agentic coordination for government <span className="text-ion">systems</span>
+          Agentic Governance System for <span className="text-ion">Public Service</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed text-steel">
           <span className="text-text">When revenue, inspection and licensing records disagree, Bridger investigates.</span>{" "}

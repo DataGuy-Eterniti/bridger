@@ -6,7 +6,7 @@ most 80 characters and the description at most 600. Only the text between the ma
 ## Title
 
 <!-- TITLE:START -->
-Bridger — Agentic AI for Government Interoperability
+Bridger — Agentic Governance System for Public Service
 <!-- TITLE:END -->
 
 ## Description
