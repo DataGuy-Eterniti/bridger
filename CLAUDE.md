@@ -29,6 +29,9 @@ no other agents committing.
 8. Windows + PowerShell. Every command you document must run in PowerShell. Use `python`, not `python3`.
    Activate the venv with `.\.venv\Scripts\Activate.ps1`.
 9. Preserve existing files. Read before you modify. No destructive cleanup.
+10. README.md layout is fixed. Only edit content between the marker pairs <!-- COMMANDS:START/END -->,
+    <!-- SCENARIOS:START/END -->, <!-- STATUS:START/END --> and <!-- DEMO:START/END -->. Tick a status or
+    scenario box (⬜→✅) only when a test proves it. Never remove the AI disclosure or open-source sections.
 
 ## Architecture (decided — updated by participant 18 Dec 13:30 for single-process hosting)
 
@@ -166,7 +169,7 @@ It never issues a licence, collects money or changes any other field.
 - Every screen shows the badge `SIMULATED AGENCY DATA · SANDBOX` (dashed ion border, mono 12 px).
 - No official agency logos or seals.
 
-## Commands (keep README in sync)
+## Commands (keep README's COMMANDS block in sync — see hard rule 10)
 
 ```powershell
 # setup (from the repo root; one venv at the root)
