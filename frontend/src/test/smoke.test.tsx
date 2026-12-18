@@ -45,8 +45,33 @@ const METRICS = {
   total_tokens: 1234, token_budget: 2000000,
 };
 
+const PUBLIC_STATS = {
+  investigations: 7, ai_investigations: 5, deterministic_investigations: 2, autonomous_resolutions: 3,
+  cases_resolved: 4, cases_escalated: 2, policy_allow: 3, policy_deny: 1, retry_attempts: 5, security_rejections: 9,
+  agencies: [{ agency: "KWIRS", status: "UP" }, { agency: "VIO", status: "UP" }, { agency: "FRSC", status: "UNAVAILABLE" }],
+};
+
 describe("App", () => {
-  it("signed out: shows the login page with sandbox demo accounts and the sandbox badge", async () => {
+  it("public landing page: hero, six numbered sections, live numbers from /api/public/stats", async () => {
+    routeFetch({
+      "/api/auth/me": [401, { detail: { error: "UNAUTHENTICATED" } }],
+      "/api/public/stats": [200, PUBLIC_STATS],
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1, name: /Agentic coordination for government systems/ })).toBeInTheDocument();
+    expect(screen.getByText("Kwara AI Summit 2.0 · Govern track")).toBeInTheDocument();
+    for (const id of ["problem", "how", "portals", "safety", "results", "faq"]) {
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+    expect(await screen.findByText("Blocked requests")).toBeInTheDocument();
+    expect(screen.getByText("9")).toBeInTheDocument(); // security_rejections, from the API, not hard-coded
+    expect(screen.getAllByText("SIMULATED AGENCY DATA · SANDBOX").length).toBeGreaterThan(0);
+    expect(screen.getByRole("img", { name: /FRSC UNAVAILABLE/ })).toBeInTheDocument(); // orbit statuses from the API
+    expect(screen.getByRole("button", { name: "Portals" })).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("signed out: login page lists sandbox demo accounts", async () => {
+    window.history.pushState({}, "", "/login");
     routeFetch({
       "/api/auth/me": [401, { detail: { error: "UNAUTHENTICATED" } }],
       "/api/auth/demo-accounts": [200, { label: "Sandbox accounts · synthetic data", password: "pw",
@@ -57,10 +82,11 @@ describe("App", () => {
     expect(await screen.findByText("vio@bridger.demo")).toBeInTheDocument();
     expect(screen.getByText("Sandbox accounts · synthetic data")).toBeInTheDocument();
     expect(screen.getAllByText("SIMULATED AGENCY DATA · SANDBOX").length).toBeGreaterThan(0);
-    expect(screen.getByAltText("Bridger")).toHaveAttribute("src", "/brand/primary-horizontal-reversed.svg");
+    expect(screen.getAllByAltText("Bridger")[0]).toHaveAttribute("src", "/brand/primary-horizontal-reversed.svg");
   });
 
   it("Bridger Operations user: overview with numbers from /api/metrics and the signed-in banner", async () => {
+    window.history.pushState({}, "", "/ops");
     routeFetch({
       "/api/auth/me": [200, { user: { id: "U1", email: "ops@bridger.demo", name: "Demo Operations Officer", agency: "BRIDGER_OPS", agency_name: "Bridger Operations" } }],
       "/api/metrics": [200, METRICS],
@@ -70,7 +96,8 @@ describe("App", () => {
     render(<App />);
     expect(await screen.findByText("Licence workflow coordination")).toBeInTheDocument();
     expect(await screen.findByText("1,234")).toBeInTheDocument(); // numbers come from /api/metrics, not hard-coded
-    expect(screen.getByText("Demo Operations Officer")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getAllByText("Demo Operations Officer").length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("button", { name: "Sign out" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("SIMULATED AGENCY DATA · SANDBOX").length).toBeGreaterThan(0);
   });
 });

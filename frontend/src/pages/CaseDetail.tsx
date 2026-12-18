@@ -12,7 +12,7 @@ function EvidenceColumn({ title, ev }: { title: string; ev: AgencyEvidence }) {
   return (
     <div className={`border p-4 rounded-md ${ev.outcome === "UNAVAILABLE" || ev.outcome === "MALFORMED" ? "border-dashed border-steel" : "border-line"}`}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="heading text-[14px] text-text">{title}</h3>
+        <h3 className="text-[15px] font-semibold tracking-tight text-text">{title}</h3>
         <Chip value={ev.outcome} />
       </div>
       {ev.record_ref && <p className="mt-1 font-mono text-[12px] text-steel">ref {ev.record_ref}</p>}
@@ -68,7 +68,7 @@ export default function CaseDetail() {
   return (
     <div className="space-y-6">
       <PageTitle eyebrow="Case detail" title={c.id}>
-        <Link to="/cases" className="heading text-[12px] text-ion hover:underline">All cases</Link>
+        <Link to="/cases" className="font-mono text-[12px] text-ion hover:underline">All cases →</Link>
       </PageTitle>
 
       <Panel title="Case" action={<Chip value={c.status} />}>

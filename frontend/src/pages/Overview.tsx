@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ApiError, post, type AgencyHealth, type Case, type Metrics } from "../api";
 import {
-  AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Loading, Mono, Panel, Stat, TableBox, fmtTime, td, th,
+  AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Kicker, Loading, Mono, Panel, Stat, StatGrid, TableBox, fmtTime, td, th,
 } from "../components/ui";
 import { useApi } from "../hooks";
 
@@ -68,25 +68,23 @@ export default function Overview() {
 
   return (
     <div className="space-y-6">
-      <section className="hero-grid border border-line rounded-md">
-        <div className="flex flex-wrap items-end justify-between gap-6 bg-void/40 p-6 sm:p-8">
-          <div>
-            <p className="eyebrow">Operations overview</p>
-            <h1 className="heading mt-2 text-3xl text-text sm:text-4xl">Licence workflow coordination</h1>
-            <p className="mt-3 max-w-2xl text-steel">
-              Bridger investigates disagreements between KW-IRS, VIO and FRSC, resolves the routine ones it is
-              authorised to fix, recovers from outages and routes everything else. Every number below is counted
-              from the live database.
-            </p>
-          </div>
-          <ResetDemo onDone={refresh} />
+      <section className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <Kicker index="OPS">Operations overview</Kicker>
+          <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text sm:text-[44px] sm:leading-[1.05]">Licence workflow coordination</h1>
+          <p className="mt-3 max-w-2xl text-[15px] text-steel">
+            <span className="text-text">Bridger investigates disagreements between KW-IRS, VIO and FRSC.</span> It resolves the
+            routine ones it is authorised to fix, recovers from outages and routes everything else. Every number below is
+            counted from the live database.
+          </p>
         </div>
+        <ResetDemo onDone={refresh} />
       </section>
 
       {metrics.error ? <ErrorBox error={metrics.error} onRetry={metrics.reload} /> : null}
       {metrics.loading && !m ? <Loading label="Loading metrics" /> : null}
       {m && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <StatGrid className="grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Stat label="Investigations" value={m.investigations_total}
                 sub={`${m.investigations_by_mode.LLM ?? 0} AI · ${m.investigations_by_mode.DETERMINISTIC_FALLBACK ?? 0} deterministic`} />
           <Stat label="Auto-resolved" value={m.autonomous_resolutions} sub={`policy ALLOW ${m.policy_allow} · DENY ${m.policy_deny}`} />
@@ -96,18 +94,18 @@ export default function Overview() {
                 sub="public-demo cap" />
           <Stat label="Tokens (all time)" value={m.llm_tokens_all_time.toLocaleString()}
                 sub={m.llm_cost_usd_all_time != null ? `$${m.llm_cost_usd_all_time.toFixed(4)} · budget ${m.token_budget.toLocaleString()}` : `budget ${m.token_budget.toLocaleString()}`} />
-        </div>
+        </StatGrid>
       )}
 
       <Panel title="Agency connectors" action={<span className="eyebrow">simulated sandboxes · reached over HTTP</span>}>
         {health.error ? <ErrorBox error={health.error} onRetry={health.reload} /> : null}
         {health.loading && !health.data ? <Loading label="Probing agencies" /> : null}
         {health.data && (
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="cells grid-cols-1 border border-grid sm:grid-cols-3">
             {health.data.agencies.map((a) => (
-              <li key={a.agency} className={`border p-4 rounded-md ${a.status === "UP" ? "border-line" : "border-dashed border-steel"}`}>
+              <li key={a.agency} className={`p-5 ${a.status === "UP" ? "" : "outline outline-1 -outline-offset-1 outline-dashed outline-steel"}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="heading text-lg text-text">{AGENCY_LABEL[a.agency]}</span>
+                  <span className="text-lg font-semibold tracking-tight text-text">{AGENCY_LABEL[a.agency]}</span>
                   <Chip value={a.status} />
                 </div>
                 <p className="mt-1 text-[13px] text-steel">{AGENCY_ROLE[a.agency]}</p>
@@ -121,7 +119,7 @@ export default function Overview() {
         )}
       </Panel>
 
-      <Panel title="Recent cases" action={<Link to="/cases" className="heading text-[12px] text-ion hover:underline">All cases</Link>}>
+      <Panel title="Recent cases" action={<Link to="/cases" className="font-mono text-[12px] text-ion hover:underline">All cases →</Link>}>
         {cases.error ? <ErrorBox error={cases.error} onRetry={cases.reload} /> : null}
         {cases.loading && !cases.data ? <Loading label="Loading cases" /> : null}
         {cases.data && cases.data.cases.length === 0 && (

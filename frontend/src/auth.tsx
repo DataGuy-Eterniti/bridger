@@ -60,7 +60,7 @@ export function useAuth(): AuthState {
 }
 
 export const PORTAL_PATH: Record<Agency, string> = {
-  BRIDGER_OPS: "/",
+  BRIDGER_OPS: "/ops",
   KWIRS: "/portal/kwirs",
   VIO: "/portal/vio",
   FRSC: "/portal/frsc",

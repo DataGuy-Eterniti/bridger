@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type CitizenView } from "../api";
-import { Button, Chip, ErrorBox, Loading, Mono, PageTitle, Panel } from "../components/ui";
+import { Button, Chip, ErrorBox, Loading, Mono, PageTitle, Panel, input } from "../components/ui";
 
 const STEPS = [
   { key: "PAYMENT_VERIFICATION", label: "Payment confirmed", who: "KW-IRS · FRSC" },
@@ -30,7 +30,7 @@ function Stepper({ stage, blocked }: { stage: string; blocked: boolean }) {
         const label = { done: "Done", current: "In progress", blocked: "Waiting", todo: "Next" }[state];
         return (
           <li key={s.key} className={`border-t-2 pt-2 ${cls}`} aria-current={i === current ? "step" : undefined}>
-            <p className="heading text-[12px]">{s.label}</p>
+            <p className="text-[14px] font-medium">{s.label}</p>
             <p className="font-mono text-[11px] text-steel">{s.who} · {label}</p>
           </li>
         );
@@ -42,7 +42,7 @@ function Stepper({ stage, blocked }: { stage: string; blocked: boolean }) {
 export default function Citizen() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [input, setInput] = useState(id ?? "DRV-DEMO-001");
+  const [query, setQuery] = useState(id ?? "DRV-DEMO-001");
   const [view, setView] = useState<CitizenView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(false);
@@ -59,7 +59,7 @@ export default function Citizen() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const clean = input.trim().toUpperCase();
+    const clean = query.trim().toUpperCase();
     if (clean) navigate(`/track/${encodeURIComponent(clean)}`);
   };
 
@@ -69,8 +69,8 @@ export default function Citizen() {
       <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
         <label className="flex-1 min-w-[14rem]">
           <span className="eyebrow">Application ID</span>
-          <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="DRV-DEMO-001" autoComplete="off"
-                 className="mt-1 block w-full border border-line bg-carbon px-3 py-2 font-mono text-text rounded-sm" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="DRV-DEMO-001" autoComplete="off"
+                 className={input + " font-mono"} />
         </label>
         <Button type="submit">Check status</Button>
       </form>

@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api, type Agency } from "../api";
 import { PORTAL_PATH, useAuth } from "../auth";
-import { Button, Mono, PageTitle, Panel } from "../components/ui";
+import { Button, Mono, PageTitle, Panel, input } from "../components/ui";
 
 interface DemoAccounts {
   label: string;
@@ -10,7 +10,6 @@ interface DemoAccounts {
   accounts: { email: string; name: string; agency: Agency; agency_name: string }[];
 }
 
-const input = "mt-1 block w-full border border-line bg-carbon px-3 py-2 text-text rounded-sm";
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError && e.status === 429) return "Too many attempts. Try again in a few minutes.";
@@ -81,9 +80,9 @@ export function Login() {
             </p>
             <ul className="mt-4 space-y-2">
               {demo.accounts.map((a) => (
-                <li key={a.email} className="flex flex-wrap items-center justify-between gap-2 border border-line p-3 rounded-sm">
+                <li key={a.email} className="flex flex-wrap items-center justify-between gap-2 border border-grid p-3">
                   <span>
-                    <span className="heading block text-[12px] text-text">{a.agency_name}</span>
+                    <span className="block text-[14px] font-medium text-text">{a.agency_name}</span>
                     <Mono className="text-steel">{a.email}</Mono>
                   </span>
                   <Button variant="ghost" ariaLabel={`Use ${a.agency_name} demo account`}

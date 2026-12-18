@@ -25,6 +25,7 @@ from backend.api.citizen import router as citizen_router
 from backend.api.investigations import router as investigations_router
 from backend.api.officer import router as officer_router
 from backend.api.portal import router as portal_router
+from backend.api.public import router as public_router
 from backend.database import db
 from backend.recovery.queue import RetryWorker, recover_on_startup
 from backend.security.auth import seed_demo_accounts
@@ -84,6 +85,7 @@ app.include_router(officer_router)
 app.include_router(citizen_router)
 app.include_router(auth_router)
 app.include_router(portal_router)
+app.include_router(public_router)
 app.mount("/sim", sim_app)
 
 

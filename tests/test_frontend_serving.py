@@ -65,3 +65,16 @@ async def test_case_evidence_and_audit_endpoints(http):
     assert {"CASE_CREATED", "CASE_ROUTED"} <= {a["action"] for a in au}
     assert (await http.get(f"/api/cases/{case_id}/evidence")).status_code == 401           # signed out
     assert (await http.get(f"/api/cases/{case_id}/evidence", headers=VIO_USER)).status_code == 403  # agency user
+
+
+async def test_public_stats_are_aggregate_only_and_need_no_sign_in(http):
+    from tests.helpers import run
+    await run("DRV-DEMO-001", requested="deterministic")
+    r = await http.get("/api/public/stats")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["investigations"] == 1 and body["policy_allow"] == 1 and body["simulated"] is True
+    assert [a["status"] for a in body["agencies"]] == ["UP", "UP", "UP"]
+    text = r.text
+    for leak in ("DRV-DEMO", "CASE-", "INV-", "KWIRS-PAY", "token", "cost", "@"):
+        assert leak not in text

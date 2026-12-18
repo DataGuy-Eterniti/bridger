@@ -34,7 +34,8 @@ no other agents committing.
     scenario box (⬜→✅) only when a test proves it. Never remove the AI disclosure or open-source sections.
     Exception (participant approved, 18 Dec, M5 ticket): an "Acknowledgements" section sits directly above the
     final "---" footer, and the footer reads "Built by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti)".
-11. Event/organiser logos live only in `docs/assets/event/` (Kwara AI Summit, Ilorin Innovation Hub) and are
+11. Event/organiser logos live only in `docs/assets/event/` (Kwara AI Summit, Ilorin Innovation Hub), plus the
+    dark-variant copies in `frontend/public/event/` used by the web footer (participant request, M6c), and are
     used only to credit the hackathon. Never add government or agency seals/logos anywhere (PRD: no official
     seals implying endorsement).
 
@@ -139,6 +140,8 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   React Router pages: `/` overview, `/investigate[/:id]`, `/cases[/:id]`, `/audit`, `/track[/:id]` (citizen).
 - `src/auth.tsx` session context (`/api/auth/me`); header shows "Signed in as <name> · <agency>" + Sign out.
   Routes are guarded per workspace; `/portal/kwirs|vio|frsc` (`src/pages/Portal.tsx`), `/login`, `/signup`.
+- M6c: `/` is the public landing page (`src/pages/Landing.tsx`, numbers from public `GET /api/public/stats`,
+  aggregate counts only); the Ops overview moved to `/ops`. Nav + Portals mega-menu in `src/components/Nav.tsx`.
 - All numbers come from the API (no hard-coded statistics). Evidence on case detail comes from
   `GET /api/cases/{id}/evidence` (fresh reads through Bridger's connectors); `GET /api/cases/{id}/audit`.
 - Status chips always carry a text label; unavailable/unknown = steel dashed. Radius tokens capped at 4 px.
@@ -239,9 +242,16 @@ It never issues a licence, collects money or changes any other field.
 - Status colours are reserved for status and always paired with a text label:
   confirmed `#2BD47D`, suspected/pending/retrying `#FFB020`, exception/error `#FF4D4F`,
   unavailable/unknown steel `#8A8F98` with a dashed outline.
-- Fonts (Google Fonts): Barlow (UI; headings uppercase, letter-spacing .12–.18em; big numbers weight 300),
-  IBM Plex Mono (IDs, evidence, tool calls, timestamps).
-- Corners ≤ 4 px. No gradients except a faint grid on the overview hero. No emoji.
+- M6c design language (participant decision 18 Dec, "developer-infrastructure" style; recreate the style of
+  sites like firecrawl.dev, never their logo, text, illustrations, icons, layout code or colour):
+  framing grid of hairlines `#1A1C20` (centred 1200 px column, section rules, ion "+" crosshairs at 60%),
+  bordered cells instead of floating cards, mono bracketed kickers "[ 01 / 06 ] · LABEL", two-tone copy
+  (white lead, steel continuation), browser-chrome frame for live panels, orbit diagram, line icons drawn in-house
+  (`frontend/src/components/icons.tsx`, `Orbit.tsx`).
+- Fonts (Google Fonts): Geist (UI and headlines; landing headline 56–72 px weight 600, tight tracking; big numbers
+  weight 300; Inter is only a fallback name), IBM Plex Mono (kickers, labels, IDs, evidence, tool calls, timestamps).
+  Replaces Barlow (M6c).
+- Corners: cells and chips ≤ 4 px; buttons 6 px; the pill badge is fully rounded. No gradients. No emoji.
 - Every screen shows the badge `SIMULATED AGENCY DATA · SANDBOX` (dashed ion border, mono 12 px).
 - No official agency logos or seals.
 

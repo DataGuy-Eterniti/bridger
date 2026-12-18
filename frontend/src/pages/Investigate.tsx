@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, post, type AuditEvent, type InvEvent, type Investigation } from "../api";
 import {
-  AGENCY_LABEL, Button, Chip, ErrorBox, Field, Loading, ModeBadge, Mono, PageTitle, Panel, fmtTime,
+  AGENCY_LABEL, BrowserFrame, Button, Chip, ErrorBox, Field, Loading, ModeBadge, Mono, PageTitle, Panel, fmtTime,
 } from "../components/ui";
 
 const SCENARIOS = [
@@ -56,7 +56,7 @@ function TimelineRow({ e }: { e: InvEvent }) {
       </div>
       <div className="min-w-0 col-start-2 sm:col-start-3">
         <div className="flex flex-wrap items-center gap-2">
-          {isPolicy && <span className={`heading text-[11px] ${allowed ? "text-ok" : "text-err"}`}>Policy {allowed ? "ALLOW" : "DENY"}</span>}
+          {isPolicy && <span className={`font-mono text-[11px] font-medium ${allowed ? "text-ok" : "text-err"}`}>POLICY {allowed ? "ALLOW" : "DENY"}</span>}
           {e.tool && <Mono className="text-text">{e.tool}</Mono>}
           {e.type === "MODEL_TURN" && <Mono className="text-text">{e.model}</Mono>}
           <span className="text-[12px] text-steel">{agencyOf(e)}</span>
@@ -151,7 +151,7 @@ function Launcher() {
         <div className="grid gap-2 sm:grid-cols-2">
           {SCENARIOS.map((s) => (
             <label key={s.id}
-                   className={`flex cursor-pointer gap-3 border p-3 rounded-sm ${app === s.id ? "border-ion" : "border-line hover:border-steel"}`}>
+                   className={`flex cursor-pointer gap-3 border p-3 rounded-md ${app === s.id ? "border-ion bg-ion/5" : "border-grid hover:border-line"}`}>
               <input type="radio" name="application" value={s.id} checked={app === s.id} onChange={() => setApp(s.id)}
                      className="mt-1 accent-[#00C2FF]" />
               <span>
@@ -163,10 +163,10 @@ function Launcher() {
         </div>
       </fieldset>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-        <div role="group" aria-label="Mode" className="flex border border-line rounded-sm">
+        <div role="group" aria-label="Mode" className="flex overflow-hidden border border-line rounded-lg">
           {([["llm", "AI agent"], ["deterministic", "Deterministic"]] as const).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
-                    className={`heading px-4 py-2 text-[12px] ${mode === value ? "bg-ion text-void" : "text-steel hover:text-text"}`}>
+                    className={`px-4 py-2 text-[14px] font-medium ${mode === value ? "bg-ion text-void" : "text-steel hover:text-text"}`}>
               {label}
             </button>
           ))}
@@ -230,10 +230,13 @@ function Run({ id }: { id: string }) {
   const active = inv ? ACTIVE.has(inv.status) : true;
   return (
     <div className="space-y-6">
-      <Panel
-        title={<span className="flex flex-wrap items-center gap-3"><span>Live timeline</span>{inv && <Mono className="normal-case tracking-normal text-steel">{inv.id} · {inv.application_id}</Mono>}</span>}
-        action={inv && <span className="flex flex-wrap items-center gap-2"><ModeBadge mode={inv.mode} model={inv.model} continuation={inv.continuation_label} /><Chip value={inv.status} /></span>}
-      >
+      <BrowserFrame url={`bridger · investigate · ${id}${inv ? ` · ${inv.application_id}` : ""}`}
+                    right={inv && <Chip value={inv.status} />}>
+       <div className="p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-grid pb-3">
+          <h2 className="font-mono text-[12px] uppercase tracking-[0.08em] text-text">Live timeline</h2>
+          {inv && <ModeBadge mode={inv.mode} model={inv.model} continuation={inv.continuation_label} />}
+        </div>
         {inv?.fallback_reason && inv.mode !== "LLM" && (
           <p className="mb-3 font-mono text-[12px] text-steel">Fallback reason: {inv.fallback_reason}</p>
         )}
@@ -249,7 +252,8 @@ function Run({ id }: { id: string }) {
         )}
         {active && inv && <p className="mt-3"><Loading label="Working" /></p>}
         <div ref={listEnd} />
-      </Panel>
+       </div>
+      </BrowserFrame>
       {inv && !active && <VerdictCard inv={inv} />}
       {inv && <PolicyPanel invId={inv.id} refreshKey={events.length} />}
     </div>
@@ -261,7 +265,7 @@ export default function Investigate() {
   return (
     <div className="space-y-6">
       <PageTitle eyebrow="Investigation" title={id ? "Agent run" : "Start an investigation"}>
-        {id && <Link to="/investigate" className="heading text-[12px] text-ion hover:underline">New investigation</Link>}
+        {id && <Link to="/investigate" className="font-mono text-[12px] text-ion hover:underline">New investigation →</Link>}
       </PageTitle>
       {id ? <Run id={id} /> : <Launcher />}
     </div>

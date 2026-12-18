@@ -133,7 +133,7 @@ cd frontend; npm install; npm run build; cd ..
 
 # run: ONE process serves the web app at /, the Bridger API at /api and the sandbox agencies at /sim
 python -m uvicorn backend.app:app --port 8000
-#   open http://localhost:8000/    (API docs: /docs · simulated agency APIs: /sim/docs)
+#   open http://localhost:8000/    (public landing page; API docs: /docs · simulated agency APIs: /sim/docs)
 #   sign in with a sandbox demo account (shown on the login page; synthetic data):
 #   ops@ / kwirs@ / vio@ / frsc@bridger.demo, password from DEMO_ACCOUNT_PASSWORD (default bridger-demo-2026)
 #   the citizen tracker at /track is public
@@ -148,7 +148,7 @@ python -m pytest -q              # test suite (no server needed, spends no model
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
 cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
-cd frontend; npm run ui-check    # optional: Edge walkthrough (ops investigates, VIO records endorsement), results/m6b_ui/
+cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
 ```
 _The sandbox seeds itself on first start. More commands are added as each milestone is verified._
 <!-- COMMANDS:END -->
@@ -175,7 +175,7 @@ Full prompt and decision log: [`AI_USAGE.md`](AI_USAGE.md) · Build timeline: [`
 
 ## ◼ Open-source used
 
-FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the OpenRouter client), pytest, React, Vite, Tailwind CSS. Fonts: Barlow and IBM Plex Mono (SIL Open Font License). Badges: shields.io, skillicons.dev. Full versions are pinned in `requirements.txt` and `frontend/package.json`.
+FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the OpenRouter client), pytest, pytest-asyncio, React, React Router, Vite, Tailwind CSS, TypeScript, Vitest, Testing Library, jsdom, playwright-core (drives a locally installed Microsoft Edge for the UI check). Fonts: Geist and IBM Plex Mono via Google Fonts (SIL Open Font License; Inter named only as a fallback). Badges: shields.io, skillicons.dev. Full versions are pinned in `requirements.txt` and `frontend/package.json`.
 
 ## ◼ Build status
 
@@ -187,6 +187,7 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 - [x] M5 Workflow and failure recovery
 - [x] M6 Frontend
 - [x] M6b Agency portals (sign-in, KW-IRS / VIO / FRSC workspaces)
+- [x] M6c Visual redesign (public landing page, grid design system)
 - [x] M7 Cases, audit and permissions
 - [ ] M8 Scenario evaluation
 <!-- STATUS:END -->

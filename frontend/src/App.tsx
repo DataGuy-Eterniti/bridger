@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import type { Agency } from "./api";
 import { AGENCY_TITLE, AuthProvider, PORTAL_PATH, useAuth } from "./auth";
-import { Loading, SandboxBadge } from "./components/ui";
+import Nav from "./components/Nav";
+import { Kicker, Loading, SandboxBadge } from "./components/ui";
 import Audit from "./pages/Audit";
 import CaseDetail from "./pages/CaseDetail";
 import Cases from "./pages/Cases";
 import Citizen from "./pages/Citizen";
 import Investigate from "./pages/Investigate";
+import Landing from "./pages/Landing";
 import { Login, Signup } from "./pages/Login";
 import Overview from "./pages/Overview";
 import Portal from "./pages/Portal";
@@ -15,93 +17,89 @@ import Portal from "./pages/Portal";
 type NavItem = { to: string; label: string; end?: boolean };
 
 const OPS_NAV: NavItem[] = [
-  { to: "/", label: "Overview", end: true },
+  { to: "/ops", label: "Overview", end: true },
   { to: "/investigate", label: "Investigate" },
   { to: "/cases", label: "Cases" },
   { to: "/audit", label: "Audit trail" },
   { to: "/track", label: "Citizen tracker" },
 ];
 
-function navFor(agency: Agency | undefined): NavItem[] {
+function tabsFor(agency: Agency | undefined): NavItem[] {
   if (agency === "BRIDGER_OPS") return OPS_NAV;
   if (agency) return [{ to: PORTAL_PATH[agency], label: AGENCY_TITLE[agency] }, { to: "/track", label: "Citizen tracker" }];
   return [{ to: "/track", label: "Track an application" }, { to: "/login", label: "Officer sign in" }];
 }
 
-function AccountBar() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
-  if (!user) {
-    return (
-      <NavLink to="/login" className="heading border border-line px-3 py-1.5 text-[11px] text-text hover:border-ion hover:text-ion rounded-sm">
-        Sign in
-      </NavLink>
-    );
-  }
+/** Sub-header on every app screen: workspace kicker, tabs, and the SIMULATED badge. */
+function WorkspaceBar() {
+  const { user } = useAuth();
+  const tabs = tabsFor(user?.agency);
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <span className="text-[13px] text-steel">
-        Signed in as <span className="text-text">{user.name}</span> · <span className="font-mono text-[12px]">{user.agency_name}</span>
-      </span>
-      <button
-        type="button"
-        onClick={async () => {
-          await logout();
-          navigate("/login");
-        }}
-        className="heading border border-line px-3 py-1.5 text-[11px] text-text hover:border-ion hover:text-ion rounded-sm"
-      >
-        Sign out
-      </button>
+    <div className="border-b border-grid">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3 sm:px-6">
+        <Kicker index={user ? (user.agency === "BRIDGER_OPS" ? "OPS" : user.agency) : "PUBLIC"}>
+          {user ? AGENCY_TITLE[user.agency] : "Public access"}
+        </Kicker>
+        <SandboxBadge />
+      </div>
+      <nav aria-label="Main" className="overflow-x-auto px-2 sm:px-4">
+        <ul className="flex gap-1">
+          {tabs.map((t) => (
+            <li key={t.to}>
+              <NavLink to={t.to} end={t.end}
+                       className={({ isActive }) => `block whitespace-nowrap border-b-2 px-3 py-2.5 text-[14px] ${isActive ? "border-ion text-text" : "border-transparent text-steel hover:text-text"}`}>
+                {t.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </div>
   );
 }
 
-function Shell({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
-  const nav = navFor(user?.agency);
+function Footer() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-ion focus:px-3 focus:py-2 focus:text-void">
-        Skip to content
-      </a>
-      <header className="sticky top-0 z-20 border-b border-line bg-void/95 backdrop-blur">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-4">
-            <img src="/brand/primary-horizontal-reversed.svg" alt="Bridger" className="h-8 w-auto" />
-            {user && user.agency !== "BRIDGER_OPS" && (
-              <span className="heading border-l border-line pl-4 text-[13px] text-text">{AGENCY_TITLE[user.agency]}</span>
-            )}
-            <span className="hidden md:inline-flex"><SandboxBadge /></span>
-          </div>
-          <AccountBar />
+    <footer className="relative">
+      <span aria-hidden className="crosshair -left-[6px] -top-[6px]" />
+      <span aria-hidden className="crosshair -right-[6px] -top-[6px]" />
+      <div className="cells grid-cols-1 md:grid-cols-[1.3fr_1fr]">
+        <div className="p-6 sm:p-8">
+          <img src="/brand/primary-horizontal-reversed.svg" alt="Bridger" className="h-7 w-auto" />
+          <p className="mt-4 max-w-md text-[14px] text-steel">
+            <span className="text-text">Connecting government systems without replacing them.</span> Prototype built for the
+            Kwara AI Summit 2.0 hackathon. Every agency integration is simulated with synthetic records; no real government
+            API was accessed and no endorsement is implied.
+          </p>
+          <div className="mt-4"><SandboxBadge /></div>
         </div>
-        <div className="px-4 pb-3 md:hidden"><SandboxBadge /></div>
-      </header>
-      <div className="flex flex-1 flex-col md:flex-row">
-        <nav aria-label="Main" className="border-b border-line md:w-56 md:shrink-0 md:border-b-0 md:border-r">
-          <ul className="flex gap-1 overflow-x-auto px-3 py-2 md:flex-col md:px-3 md:py-6">
-            {nav.map((n) => (
-              <li key={n.to}>
-                <NavLink
-                  to={n.to}
-                  end={n.end}
-                  className={({ isActive }) =>
-                    `heading block whitespace-nowrap border-l-2 px-3 py-2 text-[12px] ${isActive ? "border-ion text-ion" : "border-transparent text-steel hover:text-text"}`
-                  }
-                >
-                  {n.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <main id="main" className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10">{children}</main>
+        <div className="p-6 sm:p-8">
+          <p className="label">Acknowledgements</p>
+          <div className="mt-4 flex flex-wrap items-center gap-6">
+            <img src="/event/kwara-ai-summit-dark.png" alt="Kwara AI Summit 2.0" className="h-10 w-auto" />
+            <img src="/event/iih-dark.png" alt="Ilorin Innovation Hub" className="h-10 w-auto" />
+          </div>
+          <p className="mt-4 text-[12px] text-steel">Event logos credit the hackathon only. Built by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti).</p>
+        </div>
       </div>
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-4 py-3 text-[12px] text-steel sm:px-6">
-        <span>Bridger · Agentic AI for Government Interoperability · prototype</span>
-        <SandboxBadge />
-      </footer>
+    </footer>
+  );
+}
+
+function Shell({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const isLanding = location.pathname === "/";
+  return (
+    <div className="min-h-screen overflow-x-clip bg-void">
+      <div className="relative mx-auto flex min-h-screen max-w-[1200px] flex-col border-x border-grid">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-ion focus:px-3 focus:py-2 focus:text-void">
+          Skip to content
+        </a>
+        <Nav />
+        {!isLanding && <WorkspaceBar />}
+        <main id="main" className={`flex-1 ${isLanding ? "" : "border-b border-grid px-4 py-8 sm:px-6 lg:px-10"}`}>{children}</main>
+        <Footer />
+      </div>
     </div>
   );
 }
@@ -116,14 +114,6 @@ function RequireWorkspace({ agency, children }: { agency: Agency; children: Reac
   return <>{children}</>;
 }
 
-function Home() {
-  const { user, loading } = useAuth();
-  if (loading) return <Loading label="Checking session" />;
-  if (!user) return <Navigate to="/login" replace />;
-  if (user.agency !== "BRIDGER_OPS") return <Navigate to={PORTAL_PATH[user.agency]} replace />;
-  return <Overview />;
-}
-
 const ops = (el: ReactNode) => <RequireWorkspace agency="BRIDGER_OPS">{el}</RequireWorkspace>;
 
 export default function App() {
@@ -132,9 +122,10 @@ export default function App() {
       <BrowserRouter>
         <Shell>
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/ops" element={ops(<Overview />)} />
             <Route path="/investigate" element={ops(<Investigate />)} />
             <Route path="/investigate/:id" element={ops(<Investigate />)} />
             <Route path="/cases" element={ops(<Cases />)} />

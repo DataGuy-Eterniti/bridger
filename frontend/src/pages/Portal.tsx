@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, post, type Agency, type Authorisation, type Case, type PortalCase, type PortalEvent, type PortalSummary } from "../api";
 import { AGENCY_TITLE } from "../auth";
 import {
-  AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Loading, Mono, PageTitle, Panel, Stat, TableBox, fmtTime, td, th,
+  AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Loading, Mono, PageTitle, Panel, Stat, StatGrid, TableBox, fmtTime, input, td, th,
 } from "../components/ui";
 import { useApi } from "../hooks";
 
@@ -104,7 +104,7 @@ function CaseDetailPanel({ caseId, onChanged }: { caseId: string; onChanged: () 
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="min-w-[12rem] flex-1"><span className="eyebrow">Note (optional)</span>
-          <input className="mt-1 block w-full border border-line bg-carbon px-3 py-2 text-text rounded-sm" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <input className={input} value={note} onChange={(e) => setNote(e.target.value)} /></label>
         <Button variant="ghost" onClick={acknowledge}>Acknowledge</Button>
       </div>
       {msg && <p role="status" className="text-[13px] text-ok">{msg}</p>}
@@ -185,7 +185,7 @@ function EndorsementForm({ preset, onDone }: { preset: string; onDone: () => voi
       setBusy(false);
     }
   };
-  const field = "mt-1 block w-full border border-line bg-carbon px-3 py-2 font-mono text-text rounded-sm";
+  const field = input + " font-mono";
   return (
     <Panel title="Record competency endorsement" action={<span className="eyebrow">writes to the VIO sandbox</span>}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
@@ -226,25 +226,25 @@ export default function Portal({ agency }: { agency: Exclude<Agency, "BRIDGER_OP
 
   return (
     <div className="space-y-6">
-      <PageTitle eyebrow="Agency workspace" title={AGENCY_TITLE[agency]} />
-      <p className="-mt-4 max-w-3xl text-steel">{INTRO[agency]}</p>
+      <PageTitle eyebrow={`${AGENCY_LABEL[agency]} · agency workspace`} title={AGENCY_TITLE[agency]} />
+      <p className="-mt-3 max-w-3xl text-[15px] text-steel"><span className="text-text">Bridger automates the workflow; you see and act on your part.</span> {INTRO[agency]}</p>
 
       {summary.error ? <ErrorBox error={summary.error} onRetry={summary.reload} /> : null}
       {!s && !summary.error && <Loading label="Loading summary" />}
       {s && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+        <StatGrid className="grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <Stat label="Open cases" value={s.cases.open} />
           <Stat label="Escalated to you" value={s.cases.escalated} />
           <Stat label="Resolved" value={s.cases.resolved} />
           <Stat label="Approvals waiting" value={s.approvals_waiting} />
           <Stat label="Bridger actions today" value={s.automation_today.bridger_actions_on_your_system}
                 sub={`${s.automation_today.policy_guarded_writes} writes · ${s.automation_today.automatic_retries} retries`} />
-          <div className="border border-line bg-carbon p-4 rounded-md">
-            <p className="eyebrow">Your sandbox</p>
-            <p className="mt-3"><Chip value={s.sandbox_health.status} /></p>
+          <div className="p-5">
+            <p className="label">Your sandbox</p>
+            <p className="mt-4"><Chip value={s.sandbox_health.status} /></p>
             <p className="mt-2 font-mono text-[12px] text-steel">{s.sandbox_health.latency_ms} ms</p>
           </div>
-        </div>
+        </StatGrid>
       )}
 
       {agency === "VIO" && <EndorsementForm preset={missing?.application_id ?? ""} onDone={refresh} />}
