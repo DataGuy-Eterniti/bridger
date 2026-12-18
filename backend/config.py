@@ -69,6 +69,11 @@ def demo_max_llm_investigations() -> int:
     return int(_env("DEMO_MAX_LLM_INVESTIGATIONS", "40"))
 
 
+def public_demo() -> bool:
+    """BRIDGER_PUBLIC_DEMO=true on the public deployment (locks fault injection, Ops sign-up invite-only)."""
+    return _env("BRIDGER_PUBLIC_DEMO").lower() in ("1", "true", "yes")
+
+
 def agent_mode() -> str:
     mode = _env("BRIDGER_AGENT_MODE", "llm").lower()
     return mode if mode in ("llm", "deterministic") else "llm"

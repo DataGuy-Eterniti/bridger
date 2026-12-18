@@ -94,8 +94,10 @@ Use the `*.hf.space` URL as the **public demo link** in the submission (deadline
   The counter is stored in `/tmp/bridger-data/llm_usage.db`, so a Space restart resets it.
 - **Data is temporary:** cases, audit and accounts live in `/tmp` and reset when the Space restarts or sleeps
   (free Spaces sleep after a period of inactivity). Use **Reset demo** (Ops overview) to start a clean demo.
-- **Open sign-up:** anyone with the link can create an account in any workspace, including Bridger Operations.
-  This is acceptable for a sandbox with synthetic data; consider it before sharing widely.
+- **Sign-up on the public demo:** anyone with the link can create a KW-IRS, VIO or FRSC portal account. Bridger
+  Operations accounts are invite-only when `BRIDGER_PUBLIC_DEMO=true` (the image default): sign-up for that
+  workspace is refused with 403 and the sign-up page does not offer it. The seeded `ops@bridger.demo` account still
+  works.
 - **Fault injection** (`/sim/admin/faults`) is locked on the public demo; the built-in DRV-DEMO-007/008 outages
   still work.
 

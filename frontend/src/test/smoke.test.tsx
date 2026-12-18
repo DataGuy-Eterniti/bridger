@@ -117,3 +117,17 @@ describe("FrameNotice", () => {
     }
   });
 });
+
+describe("Signup page", () => {
+  it("public demo: offers only agency workspaces and explains that Operations is invite-only", async () => {
+    window.history.pushState({}, "", "/signup");
+    routeFetch({
+      "/api/auth/me": [401, { detail: { error: "UNAUTHENTICATED" } }],
+      "/api/auth/agencies": [200, { agencies: [{ id: "KWIRS", name: "KW-IRS" }, { id: "VIO", name: "VIO" }, { id: "FRSC", name: "FRSC" }], ops_invite_only: true }],
+    });
+    render(<App />);
+    expect(await screen.findByRole("option", { name: "VIO" })).toBeInTheDocument();
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["KW-IRS", "VIO", "FRSC"]);
+    expect(screen.getByText(/Operations accounts are invite-only on the public demo/)).toBeInTheDocument();
+  });
+});

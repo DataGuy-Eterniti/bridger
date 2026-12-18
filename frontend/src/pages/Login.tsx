@@ -104,11 +104,17 @@ export function Signup() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: "", email: "", password: "", agency: "VIO" as Agency });
   const [agencies, setAgencies] = useState<{ id: Agency; name: string }[]>([]);
+  const [opsInviteOnly, setOpsInviteOnly] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api<{ agencies: { id: Agency; name: string }[] }>("/api/auth/agencies").then((r) => setAgencies(r.agencies)).catch(() => {});
+    api<{ agencies: { id: Agency; name: string }[]; ops_invite_only?: boolean }>("/api/auth/agencies")
+      .then((r) => {
+        setAgencies(r.agencies);
+        setOpsInviteOnly(Boolean(r.ops_invite_only));
+      })
+      .catch(() => {});
   }, []);
 
   const submit = async (e: FormEvent) => {
@@ -141,6 +147,9 @@ export function Signup() {
             {agencies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
+        {opsInviteOnly && (
+          <p className="text-[12px] text-steel">Operations accounts are invite-only on the public demo. Use the Operations demo account on the sign-in page.</p>
+        )}
         {error && <p role="alert" className="border border-err/60 px-3 py-2 text-err rounded-sm">{error}</p>}
         <div className="flex flex-wrap items-center gap-4">
           <Button type="submit" disabled={busy}>{busy ? "Creating…" : "Create account"}</Button>

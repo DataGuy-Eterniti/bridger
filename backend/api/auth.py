@@ -6,11 +6,18 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from backend import config
 from backend.database import db
 from backend.security import auth
 
 router = APIRouter(prefix="/api/auth", tags=["Auth"])
 GENERIC_LOGIN_ERROR = "Email or password is incorrect."
+OPS_INVITE_ONLY = "Operations accounts are invite-only on the public demo"
+
+
+def signup_agencies() -> tuple[str, ...]:
+    """Workspaces open for self sign-up. On the public demo, Bridger Operations is invite-only."""
+    return tuple(a for a in auth.AGENCIES if not (config.public_demo() and a == "BRIDGER_OPS"))
 
 
 class SignupRequest(BaseModel):
@@ -27,6 +34,10 @@ class LoginRequest(BaseModel):
 
 @router.post("/signup", status_code=201)
 async def signup(body: SignupRequest, request: Request, response: Response):
+    if body.agency not in signup_agencies() and body.agency in auth.AGENCIES:
+        db.audit("anonymous", "SIGNUP_REJECTED", f"signup:{auth.normalise_email(body.email)}", "REJECTED",
+                 policy_reasons=["OPS_INVITE_ONLY"], agency=body.agency)
+        raise HTTPException(403, detail={"error": "INVITE_ONLY", "message": OPS_INVITE_ONLY})
     try:
         user = auth.signup(body.name, body.email, body.password, body.agency)
     except ValueError as exc:
@@ -81,4 +92,6 @@ async def demo_accounts():
 
 @router.get("/agencies")
 async def agencies():
-    return {"agencies": [{"id": a, "name": auth.AGENCY_NAMES[a]} for a in auth.AGENCIES]}
+    """Workspaces offered on the sign-up page (Operations is left out on the public demo)."""
+    return {"agencies": [{"id": a, "name": auth.AGENCY_NAMES[a]} for a in signup_agencies()],
+            "ops_invite_only": "BRIDGER_OPS" not in signup_agencies()}

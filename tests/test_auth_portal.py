@@ -236,3 +236,36 @@ async def test_endorsement_input_validation(http):
 
 async def test_citizen_tracker_is_public(http):
     assert (await http.get("/api/citizen/applications/DRV-DEMO-001")).status_code == 200
+
+
+# ------------------------------------------------------------------ public demo: Ops sign-up is invite-only
+
+async def test_public_demo_rejects_ops_signup(http, monkeypatch):
+    monkeypatch.setenv("BRIDGER_PUBLIC_DEMO", "true")
+    r = await signup(http, email="would-be-ops@example.test", agency="BRIDGER_OPS")
+    assert r.status_code == 403
+    assert r.json()["detail"] == {"error": "INVITE_ONLY", "message": "Operations accounts are invite-only on the public demo"}
+    assert db.get_user_by_email("would-be-ops@example.test") is None and auth.COOKIE not in r.cookies
+    (rejected,) = db.list_audit(action="SIGNUP_REJECTED")
+    assert rejected["policy_reasons"] == ["OPS_INVITE_ONLY"]
+    # Agency workspaces stay open.
+    for agency in ("KWIRS", "VIO", "FRSC"):
+        assert (await signup(http, email=f"{agency.lower()}.officer@example.test", agency=agency)).status_code == 201
+    listing = (await http.get("/api/auth/agencies")).json()
+    assert [a["id"] for a in listing["agencies"]] == ["KWIRS", "VIO", "FRSC"] and listing["ops_invite_only"] is True
+
+
+async def test_public_demo_keeps_seeded_ops_account_working(http, monkeypatch):
+    monkeypatch.setenv("BRIDGER_PUBLIC_DEMO", "true")
+    r = await http.post("/api/auth/login", json={"email": "ops@bridger.demo", "password": DEMO_PASSWORD})
+    assert r.status_code == 200 and r.json()["user"]["agency"] == "BRIDGER_OPS"
+    assert (await http.get("/api/metrics")).status_code == 200
+
+
+async def test_ops_signup_allowed_when_not_public_demo(http, monkeypatch):
+    monkeypatch.setenv("BRIDGER_PUBLIC_DEMO", "false")
+    r = await signup(http, email="local-ops@example.test", agency="BRIDGER_OPS")
+    assert r.status_code == 201 and r.json()["user"]["agency"] == "BRIDGER_OPS"
+    listing = (await http.get("/api/auth/agencies")).json()
+    assert [a["id"] for a in listing["agencies"]] == ["BRIDGER_OPS", "KWIRS", "VIO", "FRSC"]
+    assert listing["ops_invite_only"] is False
