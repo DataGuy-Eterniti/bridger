@@ -2,6 +2,7 @@
 // src/index.css for both themes (see src/test/contrast.test.ts; run alone with `npm run contrast`).
 
 export type Tokens = Record<string, string>;
+export type Glows = Record<string, { hex: string; alpha: number }>;
 
 /** Extract `--name: #hex;` declarations from the light (:root) and dark ([data-theme="dark"]) blocks. */
 export function parseThemes(css: string): { light: Tokens; dark: Tokens } {
@@ -10,6 +11,11 @@ export function parseThemes(css: string): { light: Tokens; dark: Tokens } {
     if (!m) throw new Error(`theme block not found: ${selector}`);
     const out: Tokens = {};
     for (const [, name, value] of m[1].matchAll(/--([a-z-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) out[name] = value.toLowerCase();
+    // rgba() tokens (glows) are stored as "rgba:#rrggbb@alpha" and composited over a base for checks.
+    for (const [, name, r, g, b, a] of m[1].matchAll(/--([a-z-]+):\s*rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)\s*;/g)) {
+      const hex = "#" + [r, g, b].map((v) => Number(v).toString(16).padStart(2, "0")).join("");
+      out[name] = `rgba:${hex}@${a}`;
+    }
     return out;
   };
   return {
@@ -22,6 +28,24 @@ function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) =>
     c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Composite a translucent colour over an opaque base (straight alpha). */
+export function blend(top: string, alpha: number, base: string): string {
+  const ch = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return "#" + [1, 3, 5].map((i) => Math.round(ch(top, i) * alpha + ch(base, i) * (1 - alpha)).toString(16).padStart(2, "0")).join("");
+}
+
+/** Resolve "page", or "page+glow-a" (glow composited over page at its peak). */
+export function resolveColour(tokens: Tokens, spec: string): string {
+  const [base, overlay] = spec.split("+");
+  const baseHex = tokens[base];
+  if (!baseHex || baseHex.startsWith("rgba:")) throw new Error(`missing opaque token ${base}`);
+  if (!overlay) return baseHex;
+  const raw = tokens[overlay];
+  if (!raw?.startsWith("rgba:")) throw new Error(`missing glow token ${overlay}`);
+  const [hex, a] = raw.slice(5).split("@");
+  return blend(hex, Number(a), baseHex);
 }
 
 export function contrast(fg: string, bg: string): number {
@@ -47,17 +71,23 @@ export const PAIRS: [string, string, number, string][] = [
   ["err", "err-bg", 4.5, "exception chip / error box"],
   ["err", "surface", 4.5, "danger button / reasons text"],
   ["ok", "surface", 4.5, "success message on card"],
-  // Muted (unavailable/unknown) text only ever appears inside a status chip, which always has its own surface
-  // fill (ui.tsx TONE_CLASS.unknown includes bg-surface; guarded by a test). #64748B on the light page colour
-  // would be 4.48:1, below AA, so it must never be placed directly on the page.
-  ["muted", "surface", 4.5, "unavailable chip (own surface fill)"],
+  ["muted", "page", 4.5, "unavailable text on page"],
+  ["secondary", "pill-bg", 4.5, "pill badge text"],
+  ["strip-text", "strip-bg", 4.5, "top sandbox strip text"],
+  ["strip-accent", "strip-bg", 4.5, "top sandbox strip key words"],
+  ["text", "page+glow-a", 4.5, "text over the lime glow (peak)"],
+  ["secondary", "page+glow-a", 4.5, "secondary text over the lime glow (peak)"],
+  ["ion", "page+glow-a", 4.5, "teal accent over the lime glow (peak)"],
+  ["text", "page+glow-b", 4.5, "text over the teal glow (peak)"],
+  ["secondary", "page+glow-b", 4.5, "secondary text over the teal glow (peak)"],
+  ["ion", "page+glow-b", 4.5, "teal accent over the teal glow (peak)"],
+  ["muted", "surface", 4.5, "unavailable chip"],
   ["ion", "page", 3, "hero key word (large text)"],
 ];
 
 export function checkTheme(tokens: Tokens): { pair: string; ratio: number; min: number; ok: boolean }[] {
   return PAIRS.map(([fg, bg, min, where]) => {
-    if (!tokens[fg] || !tokens[bg]) throw new Error(`missing token ${fg} or ${bg}`);
-    const ratio = contrast(tokens[fg], tokens[bg]);
+    const ratio = contrast(resolveColour(tokens, fg), resolveColour(tokens, bg));
     return { pair: `${fg} on ${bg} (${where})`, ratio: Math.round(ratio * 100) / 100, min, ok: ratio >= min };
   });
 }

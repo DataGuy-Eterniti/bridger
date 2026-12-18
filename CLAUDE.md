@@ -256,25 +256,32 @@ It never issues a licence, collects money or changes any other field.
 
 ## Brand (overrides handoff §8 — participant chose a new identity on 18 Dec)
 
-- Logo files: `frontend/public/brand/` (from Bridger-logo-kit.zip). Light theme: `primary-horizontal.svg` (and
-  `symbol.svg`); dark theme: `primary-horizontal-reversed.svg` (and `symbol-reversed.svg`). `favicon.svg` as favicon.
-  Do not redraw the logo.
-- THEMES (participant decision 18 Dec 17:00, M6d: friendlier, lighter). Default LIGHT; a softened DARK theme behind
-  the sun/moon toggle (saved in localStorage `bridger.theme`; OS preference only if nothing saved). All colours are
-  CSS variables in `frontend/src/index.css` (`:root` / `[data-theme="dark"]`); pages use token classes only.
-  LIGHT: page #F7F8FA, surface #FFFFFF, subtle #EEF1F5, lines #E2E6EC, grid #E6EAF0, text #0B1220, secondary
-  #5B6472, ion fill #00C2FF with #0B1220 text (buttons/AI badge), ion text/links/focus/badge #0369A1.
-  DARK: page #0B0D12, surface #12151C, lines #262B35, text #F1F3F6, secondary #9AA3AF, ion #00C2FF.
-  Ion stays the ONLY accent.
-- Status colours are reserved for status and always paired with a text label. Light: confirmed #15803D on #DCFCE7,
-  pending/retrying #B45309 on #FEF3C7, exception #B91C1C on #FEE2E2, unavailable #64748B dashed (always on its own
-  surface fill: on the light page it would be 4.48:1). Dark: #2BD47D / #FFB020 / #FF6B6D on tinted backgrounds,
-  unavailable #9AA3AF dashed.
+- Logo files: `frontend/public/brand/` (from Bridger-logo-kit.zip; shapes never redrawn). M6f warm copies (colours
+  only, shapes verified identical): light `primary-horizontal-teal.svg` / `symbol-teal.svg` (ink #0B2328, nodes teal
+  #0E5A63); dark `primary-horizontal-lime.svg` / `symbol-lime.svg` (#EEF3EE, nodes lime #D4F53C); favicon
+  `favicon-warm.svg` (#0B2A30 tile). The original kit files are kept unchanged.
+- THEMES (M6d structure; M6f warm palette, participant decision 18 Dec: colour mood inspired by yarngpt.ai, colours
+  and soft glows only; never their layout, copy, logo or illustrations). Default LIGHT; DARK behind the sun/moon
+  toggle (`bridger.theme` in localStorage; OS preference only if nothing saved). All colours are CSS variables in
+  `frontend/src/index.css`; pages use token classes only.
+  LIGHT: page cream #F6F6EF, surface #FFFFFF, subtle #EEF0E6, lines #E1E4D8, ink #0B2328, secondary #4E5F62,
+  primary teal #0E5A63 (links, focus, accent word, borders), accent lime #D4F53C (primary buttons / AI badge with
+  #0B2328 text), pill tint #EEF9C7.
+  DARK: page #0B1F22, surface #10292D, lines #1F3B40, text #EEF3EE, secondary #9FB2AF, teal-light #5EC4C9, lime #D4F53C.
+  Soft glows (the only gradients, plus the grid-net fade): blurred radial blobs of lime (.30 light / .18 dark) and
+  teal (.10 / .20) behind the hero and page headers; text contrast over their peaks is checked.
+  Top strip: full-width #0B2A30 bar "SIMULATED AGENCY DATA · SANDBOX — synthetic records" (#EEF3EE, key words lime),
+  in both themes; the dashed sandbox badge stays too.
+- Status colours are reserved for status, always icon + text label (confirmed has a check icon so it never reads as
+  the lime accent). Light: confirmed #15803D on #DCFCE7, pending/retrying #B45309 on #FEF3C7, exception #B91C1C on
+  #FEE2E2, unavailable #5F6B7E dashed. Dark: #4ADE80 / #FBBF24 / #F87171 on tinted backgrounds, unavailable #9FB2AF
+  dashed.
 - WCAG AA is enforced by `frontend/src/test/contrast.test.ts` (`npm run contrast`) for both themes.
 - M6c design language kept (participant decision 18 Dec; recreate the style of sites like firecrawl.dev, never
   their logo, text, illustrations, icons, layout code or colour): framing grid of hairlines, bordered cells, mono
   bracketed kickers "[ 01 / 06 ] · LABEL", two-tone copy, browser-chrome frame for live panels, orbit diagram,
-  in-house line icons (`components/icons.tsx`, `Orbit.tsx`), and (M6d) the grid-net background
+  in-house line icons (`components/icons.tsx`, `Orbit.tsx`), and (M6d; recoloured M6f: lines/dots in the line
+  colour, crosshairs and pulses teal (light) / lime (dark)) the grid-net background
   (`components/GridNet.tsx`: 32 px grid, intersection dots, radial fade, ion crosshairs, slow ion pulses that stop
   under prefers-reduced-motion) on the landing hero and faintly behind page headers.
 - Fonts (Google Fonts): Geist (UI and headlines; body 16 px; landing headline 56–72 px weight 600, tight

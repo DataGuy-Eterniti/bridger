@@ -1,4 +1,4 @@
-// Grid-net background (original drawing): a 32 px square grid with dots at intersections, faded by a radial
+// Soft lime/teal glow + grid-net background (original drawing): a 32 px square grid with dots at intersections, faded by a radial
 // mask (index.css .grid-net), a few ion "+" crosshairs on intersections, and small ion pulses travelling slowly
 // along grid lines. Sits behind content (z-0, pointer-events none, aria-hidden). Pulses stop under
 // prefers-reduced-motion (CSS animations are disabled there).
@@ -10,11 +10,13 @@ const PULSES_Y = [{ col: 21, dur: "14s", delay: "-4s" }];
 
 export default function GridNet({ id, faint = false }: { id: string; faint?: boolean }) {
   return (
+    <>
+    <div aria-hidden className={`glow ${faint ? "faint" : ""}`} />
     <div aria-hidden className={`grid-net ${faint ? "faint" : ""}`}>
       <svg width="100%" height="100%" className="absolute inset-0">
         <defs>
           <pattern id={`${id}-cell`} width={CELL} height={CELL} patternUnits="userSpaceOnUse">
-            <path d={`M ${CELL} 0 H 0 V ${CELL}`} fill="none" style={{ stroke: "var(--grid)" }} strokeWidth="1" />
+            <path d={`M ${CELL} 0 H 0 V ${CELL}`} fill="none" style={{ stroke: "var(--lines)" }} strokeWidth="1" />
             <circle cx="0.5" cy="0.5" r="1.1" style={{ fill: "var(--lines)" }} />
           </pattern>
         </defs>
@@ -37,5 +39,6 @@ export default function GridNet({ id, faint = false }: { id: string; faint?: boo
         </div>
       ))}
     </div>
+    </>
   );
 }

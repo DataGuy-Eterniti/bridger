@@ -9,6 +9,10 @@
      ok / warn / err (+ -bg) = status (always with a text label), muted = unavailable/unknown (dashed).
    Contrast of every text/background pair is checked by src/test/contrast.test.ts (WCAG AA). */
 @theme inline {
+  --color-pill: var(--pill-bg);
+  --color-strip: var(--strip-bg);
+  --color-striptext: var(--strip-text);
+  --color-stripaccent: var(--strip-accent);
   --color-void: var(--page);
   --color-surface: var(--surface);
   --color-carbon: var(--subtle);
@@ -39,54 +43,66 @@
   --radius-2xl: 8px;
 }
 
-/* LIGHT (default) */
+/* LIGHT (default) · M6f warm palette (colour mood inspired by yarngpt.ai; colours and soft glows only) */
 :root, [data-theme="light"] {
   color-scheme: light;
-  --page: #f7f8fa;
+  --page: #f6f6ef;
   --surface: #ffffff;
-  --subtle: #eef1f5;
-  --lines: #e2e6ec;
-  --grid: #e6eaf0;
-  --text: #0b1220;
-  --secondary: #5b6472;
-  --ion: #0369a1;
-  --ion-fill: #00c2ff;
-  --on-ion: #0b1220;
+  --subtle: #eef0e6;
+  --lines: #e1e4d8;
+  --grid: #e1e4d8;
+  --text: #0b2328;
+  --secondary: #4e5f62;
+  --ion: #0e5a63;          /* primary teal: links, focus, accent words, borders */
+  --ion-fill: #d4f53c;     /* accent lime: primary buttons, AI badge */
+  --on-ion: #0b2328;
+  --pill-bg: #eef9c7;
   --ok: #15803d;
   --ok-bg: #dcfce7;
   --warn: #b45309;
   --warn-bg: #fef3c7;
   --err: #b91c1c;
   --err-bg: #fee2e2;
-  --muted: #64748b;
+  --muted: #5f6b7e;
+  --strip-bg: #0b2a30;
+  --strip-text: #eef3ee;
+  --strip-accent: #d4f53c;
+  --glow-a: rgba(212, 245, 60, 0.30);
+  --glow-b: rgba(14, 90, 99, 0.10);
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
-  --cross: rgb(3 105 161 / 0.55);
-  --pulse: #00c2ff;
+  --cross: rgb(14 90 99 / 0.55);
+  --pulse: #0e5a63;
 }
 
-/* DARK (softened, not pure black) */
+/* DARK · warm deep teal (not pure black) */
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b0d12;
-  --surface: #12151c;
-  --subtle: #181c25;
-  --lines: #262b35;
-  --grid: #1c212a;
-  --text: #f1f3f6;
-  --secondary: #9aa3af;
-  --ion: #00c2ff;
-  --ion-fill: #00c2ff;
-  --on-ion: #0b1220;
-  --ok: #2bd47d;
-  --ok-bg: #0f2a1e;
-  --warn: #ffb020;
-  --warn-bg: #2a2110;
-  --err: #ff6b6d;
-  --err-bg: #2c1418;
-  --muted: #9aa3af;
+  --page: #0b1f22;
+  --surface: #10292d;
+  --subtle: #143236;
+  --lines: #1f3b40;
+  --grid: #1f3b40;
+  --text: #eef3ee;
+  --secondary: #9fb2af;
+  --ion: #5ec4c9;          /* teal-light: links, focus, accent words */
+  --ion-fill: #d4f53c;     /* accent lime: primary buttons, AI badge */
+  --on-ion: #0b2328;
+  --pill-bg: #1c3a2c;
+  --ok: #4ade80;
+  --ok-bg: #0f3a29;
+  --warn: #fbbf24;
+  --warn-bg: #3a2f10;
+  --err: #f87171;
+  --err-bg: #3d1d20;
+  --muted: #9fb2af;
+  --strip-bg: #0b2a30;
+  --strip-text: #eef3ee;
+  --strip-accent: #d4f53c;
+  --glow-a: rgba(212, 245, 60, 0.18);
+  --glow-b: rgba(14, 90, 99, 0.20);
   --shadow-card: none;
-  --cross: rgb(0 194 255 / 0.6);
-  --pulse: #00c2ff;
+  --cross: rgb(212 245 60 / 0.55);
+  --pulse: #d4f53c;
 }
 
 html, body, #root { background: var(--page); color: var(--text); min-height: 100%; }
@@ -112,6 +128,14 @@ html { scroll-behavior: smooth; }
 .crosshair::before, .crosshair::after { content: ""; position: absolute; background: currentColor; }
 .crosshair::before { left: 5px; top: 0; width: 1px; height: 11px; }
 .crosshair::after { top: 5px; left: 0; height: 1px; width: 11px; }
+
+/* Soft background glows (M6f): large blurred radial blobs of lime and teal behind the hero and page headers.
+   Text contrast over the strongest point of each glow is checked in src/test/contrast.test.ts. */
+.glow { position: absolute; inset: -10% -5% auto -5%; height: 120%; pointer-events: none; z-index: 0; filter: blur(48px);
+  background:
+    radial-gradient(38% 55% at 22% 38%, var(--glow-a), transparent 70%),
+    radial-gradient(34% 50% at 78% 28%, var(--glow-b), transparent 70%); }
+.glow.faint { opacity: 0.7; height: 140%; }
 
 /* Grid-net background (original): mask fades it out from the centre. */
 .grid-net { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;

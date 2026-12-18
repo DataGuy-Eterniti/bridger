@@ -22,17 +22,25 @@ describe("WCAG AA contrast of theme tokens (src/index.css)", () => {
     });
   }
 
-  it("light theme uses the participant's specified tokens", () => {
+  it("light theme uses the participant's M6f warm tokens", () => {
     const t = themes.light;
-    expect([t.page, t.surface, t.text, t.secondary, t.ion, t["ion-fill"], t["on-ion"]]).toEqual(
-      ["#f7f8fa", "#ffffff", "#0b1220", "#5b6472", "#0369a1", "#00c2ff", "#0b1220"]);
+    expect([t.page, t.surface, t.subtle, t.lines, t.text, t.secondary, t.ion, t["ion-fill"], t["on-ion"], t["pill-bg"]]).toEqual(
+      ["#f6f6ef", "#ffffff", "#eef0e6", "#e1e4d8", "#0b2328", "#4e5f62", "#0e5a63", "#d4f53c", "#0b2328", "#eef9c7"]);
     expect([t.ok, t["ok-bg"], t.warn, t["warn-bg"], t.err, t["err-bg"], t.muted]).toEqual(
-      ["#15803d", "#dcfce7", "#b45309", "#fef3c7", "#b91c1c", "#fee2e2", "#64748b"]);
+      ["#15803d", "#dcfce7", "#b45309", "#fef3c7", "#b91c1c", "#fee2e2", "#5f6b7e"]);
+    expect([t["glow-a"], t["glow-b"]]).toEqual(["rgba:#d4f53c@0.30", "rgba:#0e5a63@0.10"]);
   });
 
-  it("unavailable/unknown chips always carry their own surface fill (muted text is never on the bare page)", () => {
-    expect(TONE_CLASS.unknown).toContain("bg-surface");
+  it("dark theme uses the participant's M6f warm tokens", () => {
+    const t = themes.dark;
+    expect([t.page, t.surface, t.lines, t.text, t.secondary, t.ion, t["ion-fill"]]).toEqual(
+      ["#0b1f22", "#10292d", "#1f3b40", "#eef3ee", "#9fb2af", "#5ec4c9", "#d4f53c"]);
+    expect([t.ok, t.warn, t.err, t.muted]).toEqual(["#4ade80", "#fbbf24", "#f87171", "#9fb2af"]);
+    expect([t["glow-a"], t["glow-b"]]).toEqual(["rgba:#d4f53c@0.18", "rgba:#0e5a63@0.20"]);
+  });
+
+  it("unavailable chip passes on the bare page too since M6f (#5F6B7E fixes the earlier 4.48:1)", () => {
     expect(TONE_CLASS.unknown).toContain("text-muted");
-    expect(contrast(themes.light.muted, themes.light.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(themes.light.muted, themes.light.page)).toBeGreaterThanOrEqual(4.5);
   });
 });

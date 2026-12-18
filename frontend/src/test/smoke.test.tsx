@@ -82,7 +82,7 @@ describe("App", () => {
     expect(await screen.findByText("vio@bridger.demo")).toBeInTheDocument();
     expect(screen.getByText("Sandbox accounts · synthetic data")).toBeInTheDocument();
     expect(screen.getAllByText("SIMULATED AGENCY DATA · SANDBOX").length).toBeGreaterThan(0);
-    expect(screen.getAllByAltText("Bridger")[0]).toHaveAttribute("src", "/brand/primary-horizontal.svg"); // light default
+    expect(screen.getAllByAltText("Bridger")[0]).toHaveAttribute("src", "/brand/primary-horizontal-teal.svg"); // light default (M6f warm copy)
   });
 
   it("Bridger Operations user: overview with numbers from /api/metrics and the signed-in banner", async () => {
@@ -143,7 +143,7 @@ describe("Theme", () => {
     fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("bridger.theme")).toBe("dark");
-    expect(screen.getAllByAltText("Bridger")[0]).toHaveAttribute("src", "/brand/primary-horizontal-reversed.svg");
+    expect(screen.getAllByAltText("Bridger")[0]).toHaveAttribute("src", "/brand/primary-horizontal-lime.svg");
     expect(screen.getAllByRole("button", { name: "Switch to light theme" }).length).toBeGreaterThan(0);
     unmount();
     render(<App />); // a new visit keeps the saved choice
@@ -224,5 +224,23 @@ describe("VIO roadside verification panel", () => {
     expect(card).toHaveTextContent("CASE-X");
     expect(card).toHaveTextContent("8.2 s");
     expect(card.textContent?.toLowerCase()).not.toMatch(/fine|offence|penalt/);
+  });
+});
+
+describe("M6f palette", () => {
+  it("confirmed chips carry a check icon and every status chip has an icon plus a text label", async () => {
+    const { Chip } = await import("../components/ui");
+    const { container } = render(<div><Chip value="RESOLVED" /><Chip value="PENDING_SYNC" /><Chip value="CONFLICT" /><Chip value="UNAVAILABLE" /></div>);
+    const chips = Array.from(container.querySelectorAll("[data-tone]"));
+    expect(chips.map((c) => c.querySelector("svg")?.getAttribute("data-icon"))).toEqual(["check", "clock", "cross", "unknown"]);
+    expect(chips.map((c) => c.textContent)).toEqual(["RESOLVED", "PENDING SYNC", "CONFLICT", "UNAVAILABLE"]);
+  });
+
+  it("shows the full-width sandbox strip on every screen", async () => {
+    window.history.pushState({}, "", "/track");
+    routeFetch({ "/api/auth/me": [401, {}] });
+    render(<App />);
+    const strip = screen.getByRole("note", { name: "" });
+    expect(strip).toHaveTextContent("SIMULATED AGENCY DATA · SANDBOX — synthetic records");
   });
 });

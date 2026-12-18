@@ -1,4 +1,4 @@
-// Writes the contrast table to results/m6d_contrast.txt only when CONTRAST_REPORT=1 (npm run contrast:report).
+// Writes the contrast table to results/m6f_contrast.txt only when CONTRAST_REPORT=1 (npm run contrast:report).
 import { readFileSync, writeFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { checkTheme, parseThemes } from "../theme/contrast";
@@ -15,6 +15,6 @@ it("writes the WCAG contrast evidence table when requested", () => {
     }
     lines.push("");
   }
-  if (process.env.CONTRAST_REPORT === "1") writeFileSync("../results/m6d_contrast.txt", lines.join("\n"), "utf-8");
+  if (process.env.CONTRAST_REPORT === "1") writeFileSync("../results/m6f_contrast.txt", lines.join("\n"), "utf-8");
   expect(lines.some((l) => l.includes("FAIL"))).toBe(false);
 });

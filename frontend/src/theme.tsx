@@ -46,7 +46,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export const useTheme = () => useContext(ThemeContext);
 
 /** Theme-appropriate Bridger logo files (CLAUDE.md Brand). */
+// M6f warm palette: recoloured copies of the logo kit (colours only; shapes identical to the originals).
 export const logoFor = (theme: Theme) =>
-  theme === "dark" ? "/brand/primary-horizontal-reversed.svg" : "/brand/primary-horizontal.svg";
-export const symbolFor = (theme: Theme) => (theme === "dark" ? "/brand/symbol-reversed.svg" : "/brand/symbol.svg");
+  theme === "dark" ? "/brand/primary-horizontal-lime.svg" : "/brand/primary-horizontal-teal.svg";
+export const symbolFor = (theme: Theme) => (theme === "dark" ? "/brand/symbol-lime.svg" : "/brand/symbol-teal.svg");
 export const eventLogo = (name: "kwara-ai-summit" | "iih", theme: Theme) => `/event/${name}-${theme}.png`;

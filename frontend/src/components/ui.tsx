@@ -33,15 +33,26 @@ export const TONE_CLASS: Record<Tone, string> = {
   neutral: "text-steel border-line bg-surface",
 };
 
+/** Tone icon (decorative; the text label always carries the meaning). Confirmed = check mark. */
+function ToneIcon({ tone }: { tone: Tone }) {
+  const common = { width: 11, height: 11, viewBox: "0 0 12 12", fill: "none", stroke: "currentColor", strokeWidth: 1.8,
+                   strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (tone === "ok") return <svg {...common} data-icon="check"><path d="M2.5 6.3 5 8.6l4.6-5" /></svg>;
+  if (tone === "warn") return <svg {...common} data-icon="clock"><circle cx="6" cy="6" r="4.2" /><path d="M6 3.7V6l1.6 1" /></svg>;
+  if (tone === "err") return <svg {...common} data-icon="cross"><path d="m3.3 3.3 5.4 5.4M8.7 3.3 3.3 8.7" /></svg>;
+  if (tone === "unknown") return <svg {...common} data-icon="unknown" strokeDasharray="1.6 1.6"><circle cx="6" cy="6" r="4.2" /></svg>;
+  return null;
+}
+
 export function Chip({ value, label }: { value: string | null | undefined; label?: string }) {
   if (!value) return null;
   const tone = toneOf(value);
   return (
     <span
-      className={`inline-flex items-center gap-1.5 border px-1.5 py-0.5 font-mono text-[11px] leading-4 whitespace-nowrap rounded-md ${TONE_CLASS[tone]}`}
+      className={`inline-flex items-center gap-1 border px-1.5 py-0.5 font-mono text-[11px] leading-4 whitespace-nowrap rounded-md ${TONE_CLASS[tone]}`}
       data-tone={tone}
     >
-      {tone !== "neutral" && <span aria-hidden className="inline-block size-1.5 bg-current" />}
+      <ToneIcon tone={tone} />
       {label ?? value.replaceAll("_", " ")}
     </span>
   );
@@ -59,8 +70,8 @@ export function SandboxBadge() {
 
 export function Pill({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-carbon px-3 py-1 font-mono text-[12px] text-steel">
-      <span aria-hidden className="size-1.5 rounded-full bg-ionfill" />
+    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-pill px-3 py-1 font-mono text-[12px] text-steel">
+      <span aria-hidden className="size-1.5 rounded-full bg-ion" />
       {children}
     </span>
   );

@@ -110,11 +110,21 @@ export function FrameNotice() {
   );
 }
 
+/** Full-width sandbox strip (M6f): always visible, both themes. */
+function SandboxStrip() {
+  return (
+    <div role="note" className="bg-strip px-4 py-1.5 text-center font-mono text-[12px] tracking-[0.06em] text-striptext">
+      <span className="text-stripaccent">SIMULATED AGENCY DATA</span> · <span className="text-stripaccent">SANDBOX</span> — synthetic records
+    </div>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const isLanding = location.pathname === "/";
   return (
     <div className="min-h-screen overflow-x-clip bg-void">
+      <SandboxStrip />
       <div className="relative mx-auto flex min-h-screen max-w-[1200px] flex-col border-x border-grid">
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-ionfill focus:px-3 focus:py-2 focus:text-onion">
           Skip to content

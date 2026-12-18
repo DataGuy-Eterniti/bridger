@@ -117,9 +117,9 @@ try {
   await page.locator("ol[aria-live] li").first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(() => (document.querySelector("input[placeholder='DRV-DEMO-003']")?.value ?? "") !== "");
   log("VIO kicker:", squash(await page.locator("main p.kicker").first().innerText()), "| prefilled:",
-      await page.getByLabel("Application ID").inputValue(), await page.getByLabel("Certificate ref").inputValue());
+      await page.getByLabel("Application ID", { exact: true }).inputValue(), await page.getByLabel("Certificate ref", { exact: true }).inputValue());
   await shot(page, "09_vio_portal_before");
-  await page.getByLabel("Note").fill("Road test passed (sandbox demo)");
+  await page.getByLabel("Note", { exact: true }).fill("Road test passed (sandbox demo)");
   await page.getByRole("button", { name: "Record PASSED endorsement" }).click();
   log("Endorsement:", squash(await page.getByRole("status").filter({ hasText: "Endorsement" }).innerText()));
   await page.locator("tbody tr").filter({ hasText: "DRV-DEMO-003" }).getByText("RESOLVED").waitFor({ timeout: 10_000 });
