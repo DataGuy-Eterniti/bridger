@@ -115,6 +115,15 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   `/api/agencies/health`, `/api/metrics`, `POST /api/demo/reset` (10 s rate limit; clears bridger.db; keeps
   `data/llm_usage.db`, which holds the LLM cap/budget counters). `POST /api/officer/records/modify` is always 403.
 
+## Frontend (built in M6)
+
+- `frontend/`: Vite 8 + React 19 + TypeScript 6 + Tailwind 4 (`@theme` tokens in `src/index.css` = Brand section).
+  React Router pages: `/` overview, `/investigate[/:id]`, `/cases[/:id]`, `/audit`, `/track[/:id]` (citizen).
+- `src/api.ts` sends `X-Bridger-Role` on every request; header "Sandbox role" switch (Officer / Citizen).
+- All numbers come from the API (no hard-coded statistics). Evidence on case detail comes from
+  `GET /api/cases/{id}/evidence` (fresh reads through Bridger's connectors); `GET /api/cases/{id}/audit`.
+- Status chips always carry a text label; unavailable/unknown = steel dashed. Radius tokens capped at 4 px.
+
 ## Deployment (participant decision, 18 Dec 13:30)
 
 - The final app runs as ONE process for free hosting (Hugging Face Spaces, Docker): a single FastAPI app on
@@ -237,8 +246,10 @@ python -m pytest -m live -q                            # one real OpenRouter inv
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)
 cd frontend; npm install; npm run dev                  # terminal 2 -> http://localhost:5173
-# production build served by FastAPI at /
+# production build served by FastAPI at / (SPA fallback; BRIDGER_FRONTEND_DIST overrides the path)
 cd frontend; npm run build                             # outputs frontend/dist
+cd frontend; npm test                                  # Vitest smoke tests
+cd frontend; npm run ui-check                          # drive the UI in local Edge (playwright-core), app must run
 ```
 Paths: entrypoint `backend/app.py`, Bridger core `backend/`, agencies `simulations/`, scripts `scripts/`,
 tests `tests/`, databases `data/*.db` (git-ignored), synthetic seed files `data/synthetic/`.

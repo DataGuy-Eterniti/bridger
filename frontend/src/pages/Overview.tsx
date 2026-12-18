@@ -1,0 +1,153 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { ApiError, post, type AgencyHealth, type Case, type Metrics } from "../api";
+import {
+  AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Loading, Mono, Panel, Stat, TableBox, fmtTime, td, th,
+} from "../components/ui";
+import { useApi } from "../hooks";
+
+const AGENCY_ROLE: Record<string, string> = {
+  KWIRS: "State revenue · payments",
+  VIO: "Vehicle inspection · competency",
+  FRSC: "Federal licensing · applications",
+};
+
+function ResetDemo({ onDone }: { onDone: () => void }) {
+  const [stage, setStage] = useState<"idle" | "confirm" | "busy">("idle");
+  const [message, setMessage] = useState<{ tone: "ok" | "warn" | "err"; text: string } | null>(null);
+
+  const reset = async () => {
+    setStage("busy");
+    setMessage(null);
+    try {
+      await post("/api/demo/reset");
+      setMessage({ tone: "ok", text: "Demo reset: sandbox reseeded, Bridger cases and audit cleared. LLM usage counter kept." });
+      onDone();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429) {
+        setMessage({ tone: "warn", text: `Reset is limited to once every 10 seconds. Try again in ${e.retryAfter ?? 10} s.` });
+      } else {
+        setMessage({ tone: "err", text: e instanceof Error ? e.message : "Reset failed." });
+      }
+    } finally {
+      setStage("idle");
+    }
+  };
+
+  return (
+    <div className="flex flex-col items-end gap-2">
+      {stage === "confirm" ? (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="danger" onClick={reset}>Confirm reset</Button>
+          <Button variant="ghost" onClick={() => setStage("idle")}>Cancel</Button>
+        </div>
+      ) : (
+        <Button variant="ghost" onClick={() => setStage("confirm")} disabled={stage === "busy"}>
+          {stage === "busy" ? "Resetting…" : "Reset demo"}
+        </Button>
+      )}
+      {message && (
+        <p role="status" className={`max-w-md text-right text-[13px] ${{ ok: "text-ok", warn: "text-warn", err: "text-err" }[message.tone]}`}>
+          {message.text}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default function Overview() {
+  const metrics = useApi<Metrics>("/api/metrics", 5000);
+  const health = useApi<{ agencies: AgencyHealth[] }>("/api/agencies/health", 5000);
+  const cases = useApi<{ cases: Case[] }>("/api/cases", 5000);
+  const m = metrics.data;
+  const refresh = () => {
+    void metrics.reload();
+    void health.reload();
+    void cases.reload();
+  };
+
+  return (
+    <div className="space-y-6">
+      <section className="hero-grid border border-line rounded-md">
+        <div className="flex flex-wrap items-end justify-between gap-6 bg-void/40 p-6 sm:p-8">
+          <div>
+            <p className="eyebrow">Operations overview</p>
+            <h1 className="heading mt-2 text-3xl text-text sm:text-4xl">Licence workflow coordination</h1>
+            <p className="mt-3 max-w-2xl text-steel">
+              Bridger investigates disagreements between KW-IRS, VIO and FRSC, resolves the routine ones it is
+              authorised to fix, recovers from outages and routes everything else. Every number below is counted
+              from the live database.
+            </p>
+          </div>
+          <ResetDemo onDone={refresh} />
+        </div>
+      </section>
+
+      {metrics.error ? <ErrorBox error={metrics.error} onRetry={metrics.reload} /> : null}
+      {metrics.loading && !m ? <Loading label="Loading metrics" /> : null}
+      {m && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+          <Stat label="Investigations" value={m.investigations_total}
+                sub={`${m.investigations_by_mode.LLM ?? 0} AI · ${m.investigations_by_mode.DETERMINISTIC_FALLBACK ?? 0} deterministic`} />
+          <Stat label="Auto-resolved" value={m.autonomous_resolutions} sub={`policy ALLOW ${m.policy_allow} · DENY ${m.policy_deny}`} />
+          <Stat label="Open cases" value={m.cases_open} sub={`${m.pending_authorisations} awaiting officer`} />
+          <Stat label="Escalated" value={m.cases_escalated} sub={`${m.cases_resolved} resolved in total`} />
+          <Stat label="LLM runs" value={<>{m.llm_investigations_used}<span className="text-steel text-2xl"> / {m.llm_investigations_cap}</span></>}
+                sub="public-demo cap" />
+          <Stat label="Tokens (all time)" value={m.llm_tokens_all_time.toLocaleString()}
+                sub={m.llm_cost_usd_all_time != null ? `$${m.llm_cost_usd_all_time.toFixed(4)} · budget ${m.token_budget.toLocaleString()}` : `budget ${m.token_budget.toLocaleString()}`} />
+        </div>
+      )}
+
+      <Panel title="Agency connectors" action={<span className="eyebrow">simulated sandboxes · reached over HTTP</span>}>
+        {health.error ? <ErrorBox error={health.error} onRetry={health.reload} /> : null}
+        {health.loading && !health.data ? <Loading label="Probing agencies" /> : null}
+        {health.data && (
+          <ul className="grid gap-3 sm:grid-cols-3">
+            {health.data.agencies.map((a) => (
+              <li key={a.agency} className={`border p-4 rounded-md ${a.status === "UP" ? "border-line" : "border-dashed border-steel"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="heading text-lg text-text">{AGENCY_LABEL[a.agency]}</span>
+                  <Chip value={a.status} />
+                </div>
+                <p className="mt-1 text-[13px] text-steel">{AGENCY_ROLE[a.agency]}</p>
+                <p className="mt-3 font-mono text-[12px] text-steel">
+                  {a.latency_ms} ms · {a.pending_retry_jobs} retry job{a.pending_retry_jobs === 1 ? "" : "s"} queued
+                  {a.degraded ? " · degraded" : ""}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      <Panel title="Recent cases" action={<Link to="/cases" className="heading text-[12px] text-ion hover:underline">All cases</Link>}>
+        {cases.error ? <ErrorBox error={cases.error} onRetry={cases.reload} /> : null}
+        {cases.loading && !cases.data ? <Loading label="Loading cases" /> : null}
+        {cases.data && cases.data.cases.length === 0 && (
+          <Empty>No cases yet. Start an investigation to see Bridger open, resolve or escalate cases.</Empty>
+        )}
+        {cases.data && cases.data.cases.length > 0 && (
+          <TableBox>
+            <thead>
+              <tr><th className={th}>Case</th><th className={th}>Application</th><th className={th}>Category</th>
+                <th className={th}>Assigned</th><th className={th}>Status</th><th className={th}>Updated</th></tr>
+            </thead>
+            <tbody>
+              {cases.data.cases.slice(0, 8).map((c) => (
+                <tr key={c.id} className="hover:bg-carbon">
+                  <td className={td}><Link to={`/cases/${c.id}`} className="text-ion hover:underline"><Mono>{c.id}</Mono></Link></td>
+                  <td className={td}><Mono>{c.application_id}</Mono></td>
+                  <td className={td}><Mono className="text-steel">{c.category}</Mono></td>
+                  <td className={td}>{AGENCY_LABEL[c.assigned_agency] ?? c.assigned_agency}</td>
+                  <td className={td}><Chip value={c.status} /></td>
+                  <td className={td}><Mono className="text-steel">{fmtTime(c.updated_at ?? c.created_at)}</Mono></td>
+                </tr>
+              ))}
+            </tbody>
+          </TableBox>
+        )}
+      </Panel>
+    </div>
+  );
+}

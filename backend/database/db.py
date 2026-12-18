@@ -357,6 +357,21 @@ def list_audit(after_id: int = 0, limit: int = 200, action: str | None = None,
     return out
 
 
+def audit_for_case(case_id: str, application_id: str) -> list[dict[str, Any]]:
+    """Audit events touching a case or its application (policy decisions, sandbox writes, workflow)."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM audit_events WHERE resource = ? OR resource = ? OR resource LIKE ? ORDER BY id",
+            (f"case:{case_id}", f"application:{application_id}", f"FRSC:{application_id}:%"),
+        ).fetchall()
+    out = []
+    for r in rows:
+        e = dict(r)
+        e["policy_reasons"] = _loads(e["policy_reasons"])
+        out.append(e)
+    return out
+
+
 # ------------------------------------------------------------ cases
 
 def _case_row(row: sqlite3.Row | None) -> dict[str, Any] | None:

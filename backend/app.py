@@ -2,7 +2,7 @@
 
   /api   Bridger core: investigations (agent), cases, audit, authorisations, citizen view, metrics
   /sim   sandbox agencies (simulations.sim_app), each with its own SQLite file
-  /      built React frontend (added in M6)
+  /      built React frontend (frontend/dist), SPA fallback to index.html
 
 Run:  python -m uvicorn backend.app:app --port 8000     or     python -m backend.app
 """
@@ -14,7 +14,10 @@ import os
 import secrets
 from contextlib import asynccontextmanager
 
-from fastapi import APIRouter, FastAPI
+from pathlib import Path
+
+from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.responses import FileResponse
 
 from backend import config
 from backend.api.citizen import router as citizen_router
@@ -75,6 +78,27 @@ app.include_router(investigations_router)
 app.include_router(officer_router)
 app.include_router(citizen_router)
 app.mount("/sim", sim_app)
+
+
+# ------------------------------------------------------------------ built React frontend at /
+
+def frontend_dist() -> Path:
+    return Path(os.getenv("BRIDGER_FRONTEND_DIST") or config.REPO_ROOT / "frontend" / "dist").resolve()
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def spa(full_path: str):
+    """Serve frontend/dist: real files as-is, any other non-/api, non-/sim path -> index.html (SPA routing)."""
+    if full_path == "api" or full_path.startswith(("api/", "sim/")) or full_path == "sim":
+        raise HTTPException(404, "not found")
+    dist = frontend_dist()
+    index = dist / "index.html"
+    if not index.is_file():
+        raise HTTPException(404, "Frontend not built. Run: cd frontend; npm install; npm run build")
+    candidate = (dist / full_path).resolve()
+    if full_path and candidate.is_file() and candidate.is_relative_to(dist):
+        return FileResponse(candidate)
+    return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 if __name__ == "__main__":

@@ -128,9 +128,12 @@ pip install -r requirements.txt
 Copy-Item .env.example .env      # add your own OpenRouter key; never commit it
 python -m scripts.check_model    # one test call: confirms tool calling works
 
-# run: one process serves the sandbox agencies at /sim and the Bridger API at /api
+# build the web app once (Node 20+); FastAPI then serves it at /
+cd frontend; npm install; npm run build; cd ..
+
+# run: ONE process serves the web app at /, the Bridger API at /api and the sandbox agencies at /sim
 python -m uvicorn backend.app:app --port 8000
-#   http://localhost:8000/api/health    http://localhost:8000/sim/docs (simulated agency APIs)
+#   open http://localhost:8000/    (API docs: /docs · simulated agency APIs: /sim/docs)
 
 # in a second terminal (venv active)
 python -m scripts.reset_demo     # reseed all sandbox agencies and clear injected faults (max once per 10 s)
@@ -140,6 +143,9 @@ python -m scripts.run_investigation DRV-DEMO-007   # transient outage: automatic
 # API calls need the sandbox role header, e.g.  -H "X-Bridger-Role: officer"  (citizen | officer | admin)
 python -m pytest -q              # test suite (no server needed, spends no model credit)
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
+cd frontend; npm test            # frontend smoke tests (Vitest)
+cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
+cd frontend; npm run ui-check    # optional: drives the UI in Microsoft Edge, screenshots to results/m6_ui/
 ```
 _The sandbox seeds itself on first start. More commands are added as each milestone is verified._
 <!-- COMMANDS:END -->
@@ -176,7 +182,7 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 - [x] M3 Deterministic reconciliation
 - [x] M4 LLM tool-calling agent
 - [x] M5 Workflow and failure recovery
-- [ ] M6 Frontend
+- [x] M6 Frontend
 - [x] M7 Cases, audit and permissions
 - [ ] M8 Scenario evaluation
 <!-- STATUS:END -->

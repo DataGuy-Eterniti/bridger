@@ -12,7 +12,8 @@ from pydantic import BaseModel, Field
 from backend import config
 from backend.connectors import FrscAdapter, KwirsAdapter, Outcome, VioAdapter
 from backend.database import db
-from backend.reconciliation import canonical
+from backend.agents.tools import untrusted
+from backend.reconciliation import canonical, check_inspection, compare_payment
 from backend.security.roles import STAFF, reject, require, role_of
 
 router = APIRouter(prefix="/api", tags=["Officer"])
@@ -33,6 +34,59 @@ async def get_case(case_id: str, _: str = Depends(require(*STAFF))):
     if case is None:
         raise HTTPException(404, "case not found")
     return case
+
+
+@router.get("/cases/{case_id}/audit")
+async def case_audit(case_id: str, _: str = Depends(require(*STAFF))):
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "case not found")
+    return {"case_id": case_id, "audit_events": db.audit_for_case(case_id, case["application_id"])}
+
+
+def _evidence(result, fields: list[dict]) -> dict:
+    return {"agency": result.agency, "outcome": result.outcome.value, "record_ref": result.record_ref,
+            "error": result.error, "fields": fields}
+
+
+@router.get("/cases/{case_id}/evidence")
+async def case_evidence(case_id: str, request: Request, _: str = Depends(require(*STAFF))):
+    """Fresh, compact read of all three agencies for the case's application (Bridger -> agencies over HTTP)."""
+    case = db.get_case(case_id)
+    if case is None:
+        raise HTTPException(404, "case not found")
+    app_id = case["application_id"]
+    transport = getattr(request.app.state, "sandbox_transport", None)
+    async with httpx.AsyncClient(transport=transport, timeout=config.DEFAULT_CONNECTOR_TIMEOUT_S) as http:
+        frsc = await FrscAdapter(client=http).get_application(app_id)
+        ref = frsc.data.payment_ref if frsc.outcome == Outcome.OK else None
+        kwirs = await (KwirsAdapter(client=http).get_payment(ref) if ref
+                       else KwirsAdapter(client=http).get_payments_for_application(app_id))
+        vio = await VioAdapter(client=http).get_inspections(app_id)
+    frsc_fields = []
+    if frsc.outcome == Outcome.OK:
+        a = frsc.data
+        frsc_fields = [{"application_id": a.application_id, "stage": a.stage,
+                        "payment_verification": a.payment_verification, "payment_ref": a.payment_ref,
+                        "payment_amount_ngn": str(a.payment_amount_ngn) if a.payment_amount_ngn is not None else None,
+                        "updated_at": a.updated_at.isoformat() if a.updated_at else None,
+                        "notes": untrusted(a.notes)}]
+    kwirs_fields = [{"transaction_ref": p.transaction_ref, "application_id": p.application_id,
+                     "amount_ngn": str(p.amount_ngn), "status": p.status,
+                     "paid_at": p.paid_at.isoformat() if p.paid_at else None}
+                    for p in (kwirs.data or [])] if kwirs.outcome == Outcome.OK else []
+    vio_fields = [{"inspection_id": i.inspection_id, "status": i.status, "certificate_ref": i.certificate_ref,
+                   "inspected_at": i.inspected_at.isoformat() if i.inspected_at else None}
+                  for i in (vio.data or [])] if vio.outcome == Outcome.OK else []
+    comparison = compare_payment(kwirs, frsc)
+    inspection = check_inspection(vio, app_id)
+    return {
+        "application_id": app_id, "retrieved_at": db.now_iso(),
+        "kwirs": _evidence(kwirs, kwirs_fields), "vio": _evidence(vio, vio_fields), "frsc": _evidence(frsc, frsc_fields),
+        "comparison": {"payment_status": comparison.status, "conflict_type": comparison.conflict_type,
+                       "detail": comparison.detail},
+        "inspection": {"status": inspection.status, "detail": inspection.detail},
+    }
 
 
 # ------------------------------------------------------------------ authorisations
