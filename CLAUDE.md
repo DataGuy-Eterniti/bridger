@@ -178,6 +178,15 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   `-DryRun` is the only mode Claude Code may run), `docs/DEPLOYMENT.md`. Use the direct `*.hf.space` URL: session
   cookies are not sent inside the huggingface.co iframe (the app shows a "full window" link there).
 
+## CI (built in M9b)
+
+- `.github/workflows/ci.yml` on push / pull_request to main: backend (Python 3.12, pytest -q, check_submission; no
+  OPENROUTER_API_KEY), frontend (Node 22, npm ci, vitest, build, contrast), docker (build only, run, curl
+  /api/health + /api/public/stats), secret-scan (TruffleHog --only-verified over the pushed commits).
+- `.github/workflows/evaluate.yml` (workflow_dispatch only): `scripts/evaluate.py`, DETERMINISTIC mode only, uploads
+  the JSON + Markdown results as an artifact. It measures the deterministic baseline, not the AI agent.
+- Actions are pinned to full commit SHAs (version in a comment). No secrets are used by any workflow.
+
 ## Submission rules (participant decision, 18 Dec 13:30)
 
 - Public GitHub repo + public demo link by **13:20 WAT Sat 19 Dec**.
@@ -309,6 +318,7 @@ python -m pytest -q                                    # tests
 python -m scripts.run_investigation DRV-DEMO-001 [--mode deterministic] [--save results\x.txt]
 # sign in at /login (demo accounts listed there); scripts sign in as ops@bridger.demo (BRIDGER_EMAIL/BRIDGER_PASSWORD)
 python -m pytest -m live -q                            # one real OpenRouter investigation (spends credit)
+python -m scripts.evaluate                             # scenario evaluation, deterministic only (no key, no credit)
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)
 cd frontend; npm install; npm run dev                  # terminal 2 -> http://localhost:5173

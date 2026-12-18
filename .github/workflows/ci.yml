@@ -1,0 +1,107 @@
+# Bridger CI: tests, build, container smoke test and secret scan.
+# No secrets are used and no model credit is spent: OPENROUTER_API_KEY is never set here, live tests stay
+# deselected (pytest.ini addopts -m "not live"), and every investigation in tests uses fakes or the
+# labelled deterministic fallback. Actions are pinned to full commit SHAs (version in the comment).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Confirm no model key is present
+        run: test -z "${OPENROUTER_API_KEY:-}" && echo "OPENROUTER_API_KEY is not set (no credit can be spent)"
+      - name: pytest (live tests deselected)
+        run: python -m pytest -q
+      - name: Submission text limits (title <= 80, description <= 600)
+        run: python -m scripts.check_submission
+
+  frontend:
+    name: Frontend tests, build, contrast
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Vitest
+        run: npx vitest run
+      - name: Production build (tsc + vite)
+        run: npm run build
+      - name: WCAG AA contrast check (both themes)
+        run: npm run contrast
+
+  docker:
+    name: Docker build and smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build image (no push)
+        run: docker build -t bridger:ci .
+      - name: Run container (no secrets, no model key)
+        run: docker run -d --name bridger -p 7860:7860 bridger:ci
+      - name: Wait for /api/health
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:7860/api/health; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs bridger
+          exit 1
+      - name: Smoke test public endpoints
+        run: |
+          curl -fsS http://127.0.0.1:7860/api/public/stats | tee stats.json
+          echo
+          grep -q '"simulated":true' stats.json
+          curl -fsS -o /dev/null -w "GET / -> %{http_code}\n" http://127.0.0.1:7860/
+          curl -fsS http://127.0.0.1:7860/llms.txt | head -3
+      - name: Container logs
+        if: always()
+        run: docker logs bridger || true
+
+  secret-scan:
+    name: Secret scan (TruffleHog, verified only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: TruffleHog over the pushed commits
+        uses: trufflesecurity/trufflehog@1b6c76a75e7c73c7b84fab503cc15fe4d3b1a821 # v3.100.2
+        with:
+          # Pull requests: scan the PR's commits. Pushes: scan the pushed range; the very first push (no "before"
+          # commit) scans the whole history.
+          base: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || (github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '') }}
+          head: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          extra_args: --only-verified

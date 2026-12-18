@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/DataGuy-Eterniti/bridger/actions/workflows/ci.yml"><img src="https://github.com/DataGuy-Eterniti/bridger/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <img src="https://img.shields.io/badge/Python-3.12-000000?style=flat-square&logo=python&logoColor=00C2FF&labelColor=0C0D10">
   <img src="https://img.shields.io/badge/FastAPI-backend-000000?style=flat-square&logo=fastapi&logoColor=00C2FF&labelColor=0C0D10">
   <img src="https://img.shields.io/badge/React-TypeScript-000000?style=flat-square&logo=react&logoColor=00C2FF&labelColor=0C0D10">
@@ -128,9 +129,9 @@ flowchart LR
 | Criterion | Weight | Where to look |
 |---|---:|---|
 | Real-world impact | 25% | [The problem](#-the-problem) (cited sources and limits) · [`docs/PRD.md`](docs/PRD.md) · citizen tracker and agency portals ([`results/m6c_ui/`](results/m6c_ui)) |
-| Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) |
+| Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) |
 | Innovation | 20% | LLM tool-calling agent ([`backend/agents/`](backend/agents)) guarded by a deterministic policy engine ([`backend/security/policy.py`](backend/security/policy.py)) · automatic recovery ([`backend/recovery/queue.py`](backend/recovery/queue.py)) · scenario tests S01–S14 ([`tests/test_scenarios.py`](tests/test_scenarios.py)) · [`results/m5_live_DRV-DEMO-007.txt`](results/m5_live_DRV-DEMO-007.txt) (outage → retry → resolved) |
-| Feasibility | 15% | Independent agency APIs with separate databases ([`simulations/`](simulations)) reached only over HTTP ([`backend/connectors/`](backend/connectors)) · one-container deployment ([`Dockerfile`](Dockerfile), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) · test suites ([`tests/`](tests), [`frontend/src/test/`](frontend/src/test)) |
+| Feasibility | 15% | Independent agency APIs with separate databases ([`simulations/`](simulations)) reached only over HTTP ([`backend/connectors/`](backend/connectors)) · one-container deployment ([`Dockerfile`](Dockerfile), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) · test suites ([`tests/`](tests), [`frontend/src/test/`](frontend/src/test)) · [CI workflow](.github/workflows/ci.yml) (pytest, Vitest, build, contrast, Docker smoke test, TruffleHog secret scan on every push/PR) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) |
 | Presentation | 15% | UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui)) · demo video and slides (pending) |
 
 ## ◼ Tech stack
@@ -178,6 +179,7 @@ python -m scripts.run_investigation DRV-DEMO-007   # transient outage: automatic
 # scripts sign in as ops@bridger.demo (override with BRIDGER_EMAIL / BRIDGER_PASSWORD)
 python -m pytest -q              # test suite (no server needed, spends no model credit)
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
+python -m scripts.evaluate        # 9 scenario fixtures, deterministic mode only (no key) -> results\evaluation\
 cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
 cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
