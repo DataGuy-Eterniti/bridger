@@ -1,0 +1,62 @@
+Started INV-20261218-6AEF51 for DRV-DEMO-005: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2312 ms  tokens 2947/357  | Requested get_licence_application, get_regulatory_record, get_revenue_record, get_inspection_status, compare_identifiers, get_workflow_status
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-005"})
+#04 TOOL_RESULT get_licence_application -> OK (16 ms)  | FRSC DRV-DEMO-005: stage PAYMENT_VERIFICATION, payment ref KWIRS-PAY-0005
+#05 TOOL_CALL   get_regulatory_record({"application_id":"DRV-DEMO-005"})
+#06 TOOL_RESULT get_regulatory_record -> OK (0 ms)  | FRSC DRV-DEMO-005: payment PENDING, KWIRS-PAY-0005, NGN 15000
+#07 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-005"})
+#08 TOOL_RESULT get_revenue_record -> OK (0 ms)  | KW-IRS DRV-DEMO-005: KWIRS-PAY-0005 CONFIRMED NGN 13500
+#09 TOOL_CALL   get_inspection_status({"application_id":"DRV-DEMO-005"})
+#10 TOOL_RESULT get_inspection_status -> OK (16 ms)  | VIO DRV-DEMO-005: competency CONFIRMED
+#11 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-005"})
+#12 TOOL_RESULT compare_identifiers -> CONFLICT (0 ms)  | Exact match check DRV-DEMO-005: CONFLICT AMOUNT_MISMATCH
+#13 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-005"})
+#14 TOOL_RESULT get_workflow_status -> CONFLICT (16 ms)  | Workflow DRV-DEMO-005: CONFLICT, blocking FRSC
+#15 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2125 ms  tokens 4290/484  | Requested create_resolution_case
+#16 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-005","category":"AMOUNT_MISMATCH","assigned_agency":"FRSC","summary":"Payment KWIRS-PAY-0...)
+#17 TOOL_RESULT create_resolution_case -> CREATED (16 ms)  | Opened case CASE-20261218-9C1DA7 AMOUNT_MISMATCH -> FRSC
+#18 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2188 ms  tokens 4676/495  | Requested verify_payment_reference, generate_report
+#19 TOOL_CALL   verify_payment_reference({"transaction_ref":"KWIRS-PAY-0005"})
+#20 TOOL_RESULT verify_payment_reference -> OK (0 ms)  | KW-IRS KWIRS-PAY-0005: 1 record(s); unique
+#21 TOOL_CALL   generate_report({"status":"CONFLICT","blocking_agency":"FRSC","recommended_action":"FRSC must reconcile the payment amount on KWIRS-P...)
+#22 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict CONFLICT, blocking FRSC
+
+Investigation INV-20261218-6AEF51  application DRV-DEMO-005
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 7500 ms   model turns 3   tool calls 9
+Tokens:   prompt 11913  completion 1336  total 13249  cost_usd 0.001859
+Verdict:
+  status             CONFLICT
+  blocking_agency    FRSC
+  recommended_action FRSC must reconcile the payment amount on KWIRS-PAY-0005 (FRSC shows NGN 15000, KW-IRS confirmed NGN 13500) and update its verification record; no automatic fix applied. VIO competency is confirmed and needs no action. Case CASE-20261218-9C1DA7 opened for FRSC.
+  evidence_refs      FRSC:DRV-DEMO-005, KWIRS:DRV-DEMO-005, VIO:DRV-DEMO-005
+  case_id            CASE-20261218-9C1DA7
+  summary            DRV-DEMO-005 has an AMOUNT_MISMATCH on payment KWIRS-PAY-0005: KW-IRS confirmed NGN 13500 while FRSC records NGN 15000 and still shows PENDING verification; VIO competency is CONFIRMED, so FRSC is the blocking agency.
+  deterministic check CONFLICT / FRSC  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "CONFLICT",
+  "blocking_agency": "FRSC",
+  "recommended_action": "FRSC must reconcile the payment amount on KWIRS-PAY-0005 (FRSC shows NGN 15000, KW-IRS confirmed NGN 13500) and update its verification record; no automatic fix applied. VIO competency is confirmed and needs no action. Case CASE-20261218-9C1DA7 opened for FRSC.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-005",
+    "KWIRS:DRV-DEMO-005",
+    "VIO:DRV-DEMO-005"
+  ],
+  "summary": "DRV-DEMO-005 has an AMOUNT_MISMATCH on payment KWIRS-PAY-0005: KW-IRS confirmed NGN 13500 while FRSC records NGN 15000 and still shows PENDING verification; VIO competency is CONFIRMED, so FRSC is the blocking agency.",
+  "application_id": "DRV-DEMO-005",
+  "case_id": "CASE-20261218-9C1DA7",
+  "deterministic_check": {
+    "status": "CONFLICT",
+    "blocking_agency": "FRSC",
+    "conflict_type": "AMOUNT_MISMATCH",
+    "recommended_action": "Escalate AMOUNT_MISMATCH to FRSC; no automatic fix.",
+    "case_category": "AMOUNT_MISMATCH"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "AI investigation (LLM tool calling)"
+}

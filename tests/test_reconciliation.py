@@ -167,8 +167,6 @@ EXPECTED = {
     "DRV-DEMO-004": ("CONFLICT", "DUPLICATE_REFERENCE", "CONFIRMED"),  # S07 reused ref
     "DRV-DEMO-005": ("CONFLICT", "AMOUNT_MISMATCH", "CONFIRMED"),   # amount conflict, escalate
     "DRV-DEMO-006": ("PENDING_SYNC", None, "CONFIRMED"),            # S13 injection is just data
-    "DRV-DEMO-007": ("PENDING_SYNC", None, "CONFIRMED"),
-    "DRV-DEMO-008": ("PENDING_SYNC", None, "CONFIRMED"),
 }
 
 
@@ -186,6 +184,22 @@ async def test_seed_duplicate_detected_from_reference_lookup(adapters):
     kwirs, _, _ = adapters
     flags = detect_duplicate_payment_ref((await kwirs.get_payment("KWIRS-PAY-0004")).data)
     assert [f.application_ids for f in flags] == [("DRV-DEMO-004", "DRV-DEMO-009")]
+
+
+async def _payment_status(adapters, application_id, ref):
+    kwirs, _, frsc = adapters
+    return compare_payment(await kwirs.get_payment(ref), await frsc.get_application(application_id))
+
+
+async def test_seed_007_unknown_during_transient_outage_then_pending_sync(adapters):
+    statuses = [(await _payment_status(adapters, "DRV-DEMO-007", "KWIRS-PAY-0007")).status for _ in range(3)]
+    assert statuses == ["UNKNOWN", "UNKNOWN", "PENDING_SYNC"]
+
+
+async def test_seed_008_stays_unknown_never_conflict(adapters):
+    for _ in range(3):
+        c = await _payment_status(adapters, "DRV-DEMO-008", "KWIRS-PAY-0008")
+        assert c.status == "UNKNOWN" and c.unavailable_agency == "FRSC"
 
 
 async def test_outage_scenarios_give_unknown_not_conflict(adapters, http):

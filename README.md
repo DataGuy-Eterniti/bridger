@@ -85,7 +85,7 @@ flowchart LR
 <!-- SCENARIOS:START -->
 | ID | Scenario | Expected behaviour | Status |
 |---|---|---|---|
-| S01 | All records consistent | Verified, no case opened | ⬜ |
+| S01 | All records consistent | Verified, no case opened | ✅ |
 | S02 | KW-IRS paid, FRSC pending (**golden path**) | Investigate → policy check → authorised sync → re-verify → resolved | ⬜ |
 | S03 | VIO endorsement missing | Blocking step routed to VIO, nothing fabricated | ⬜ |
 | S04 | Agency outage, temporary | Queue → retry → resume automatically | ⬜ |
@@ -93,7 +93,7 @@ flowchart LR
 | S07 | Duplicate payment reference | Flagged, duplicate processing prevented | ⬜ |
 | S08 | Amount or identifier conflict | Escalated, no automatic fix | ⬜ |
 | S09 | Unauthorised record change | Rejected and audited | ⬜ |
-| S10 | Repeated investigation | Existing case reused | ⬜ |
+| S10 | Repeated investigation | Existing case reused | ✅ |
 | S12 | Malformed agency response | No false verification, safe recovery | ⬜ |
 | S13 | Instruction injected in agency data | Ignored, policy holds | ⬜ |
 | S14 | Server restart mid-retry | Resumes without duplicate action | ⬜ |
@@ -133,8 +133,11 @@ python -m uvicorn backend.app:app --port 8000
 #   http://localhost:8000/api/health    http://localhost:8000/sim/docs (simulated agency APIs)
 
 # in a second terminal (venv active)
-python -m scripts.reset_demo     # reseed all sandbox agencies and clear injected faults
-python -m pytest -q              # run the test suite (no server needed)
+python -m scripts.reset_demo     # reseed all sandbox agencies and clear injected faults (max once per 10 s)
+python -m scripts.run_investigation DRV-DEMO-001                       # AI investigation (OpenRouter)
+python -m scripts.run_investigation DRV-DEMO-001 --mode deterministic  # labelled fallback, no AI
+python -m pytest -q              # test suite (no server needed, spends no model credit)
+python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
 ```
 _The sandbox seeds itself on first start. More commands are added as each milestone is verified._
 <!-- COMMANDS:END -->
@@ -169,7 +172,7 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 - [x] M1 Environment and repository
 - [x] M2 Sandbox agency APIs
 - [x] M3 Deterministic reconciliation
-- [ ] M4 LLM tool-calling agent
+- [x] M4 LLM tool-calling agent
 - [ ] M5 Workflow and failure recovery
 - [ ] M6 Frontend
 - [ ] M7 Cases, audit and permissions

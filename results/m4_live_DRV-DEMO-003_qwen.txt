@@ -1,0 +1,60 @@
+Started INV-20261218-4C41A8 for DRV-DEMO-003: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with qwen/qwen3-coder (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  qwen/qwen3-coder  TOOL_CALLS  1922 ms  tokens 2069/191  | Requested get_licence_application, get_regulatory_record, get_revenue_record, get_inspection_status, compare_identifiers, get_workflow_status
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-003"})
+#04 TOOL_RESULT get_licence_application -> OK (15 ms)  | FRSC DRV-DEMO-003: stage COMPETENCY_CHECK, payment ref KWIRS-PAY-0003
+#05 TOOL_CALL   get_regulatory_record({"application_id":"DRV-DEMO-003"})
+#06 TOOL_RESULT get_regulatory_record -> OK (15 ms)  | FRSC DRV-DEMO-003: payment VERIFIED, KWIRS-PAY-0003, NGN 13500
+#07 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-003"})
+#08 TOOL_RESULT get_revenue_record -> OK (16 ms)  | KW-IRS DRV-DEMO-003: KWIRS-PAY-0003 CONFIRMED NGN 13500
+#09 TOOL_CALL   get_inspection_status({"application_id":"DRV-DEMO-003"})
+#10 TOOL_RESULT get_inspection_status -> NOT_FOUND (16 ms)  | VIO DRV-DEMO-003: competency MISSING
+#11 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-003"})
+#12 TOOL_RESULT compare_identifiers -> CONFIRMED (15 ms)  | Exact match check DRV-DEMO-003: CONFIRMED
+#13 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-003"})
+#14 TOOL_RESULT get_workflow_status -> BLOCKED (0 ms)  | Workflow DRV-DEMO-003: BLOCKED, blocking VIO
+#15 MODEL_TURN  qwen/qwen3-coder  TOOL_CALLS  1375 ms  tokens 2855/130  | Requested create_resolution_case
+#16 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-003","category":"MISSING_ENDORSEMENT","assigned_agency":"VIO","summary":"VIO has no compe...)
+#17 TOOL_RESULT create_resolution_case -> CREATED (16 ms)  | Opened case CASE-20261218-973D17 MISSING_ENDORSEMENT -> VIO
+#18 MODEL_TURN  qwen/qwen3-coder  TOOL_CALLS  1172 ms  tokens 3055/142  | Requested generate_report
+#19 TOOL_CALL   generate_report({"status":"BLOCKED","blocking_agency":"VIO","recommended_action":"Route to VIO: driving-competency endorsement missin...)
+#20 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict BLOCKED, blocking VIO
+
+Investigation INV-20261218-4C41A8  application DRV-DEMO-003
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    qwen/qwen3-coder
+Status:   COMPLETED   duration 5453 ms   model turns 3   tool calls 8
+Tokens:   prompt 7979  completion 463  total 8442  cost_usd 0.002271
+Verdict:
+  status             BLOCKED
+  blocking_agency    VIO
+  recommended_action Route to VIO: driving-competency endorsement missing; nothing can be fabricated.
+  evidence_refs      FRSC:DRV-DEMO-003, KWIRS:DRV-DEMO-003, CASE-20261218-973D17
+  case_id            CASE-20261218-973D17
+  summary            Application DRV-DEMO-003 blocked due to missing VIO competency endorsement.
+  deterministic check BLOCKED / VIO  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "BLOCKED",
+  "blocking_agency": "VIO",
+  "recommended_action": "Route to VIO: driving-competency endorsement missing; nothing can be fabricated.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-003",
+    "KWIRS:DRV-DEMO-003",
+    "CASE-20261218-973D17"
+  ],
+  "summary": "Application DRV-DEMO-003 blocked due to missing VIO competency endorsement.",
+  "application_id": "DRV-DEMO-003",
+  "case_id": "CASE-20261218-973D17",
+  "deterministic_check": {
+    "status": "BLOCKED",
+    "blocking_agency": "VIO",
+    "conflict_type": null,
+    "recommended_action": "Route to VIO: driving-competency endorsement missing; nothing can be fabricated.",
+    "case_category": "MISSING_ENDORSEMENT"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "AI investigation (LLM tool calling)"
+}

@@ -7,6 +7,7 @@ Bridger reaches the agencies only over HTTP (CLAUDE.md, Architecture).
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 import sqlite3
 from collections.abc import Iterator
@@ -85,6 +86,8 @@ class Fault:
 
 
 _faults: dict[str, Fault] = {a: Fault() for a in AGENCIES}
+# Per-record fault profiles, keyed by (agency, record_ref). Armed from data/synthetic/fault_profiles.json.
+_profiles: dict[tuple[str, str], Fault] = {}
 
 
 def set_fault(agency: str, mode: str, count: int | None) -> Fault:
@@ -95,25 +98,54 @@ def set_fault(agency: str, mode: str, count: int | None) -> Fault:
 def clear_faults() -> None:
     for agency in AGENCIES:
         _faults[agency] = Fault()
+    _profiles.clear()
+
+
+def arm_profiles() -> int:
+    """(Re)arm per-record fault profiles from the seed file. Returns how many were armed."""
+    _profiles.clear()
+    path = seed_dir() / "fault_profiles.json"
+    if not path.exists():
+        return 0
+    for p in json.loads(path.read_text(encoding="utf-8"))["profiles"]:
+        _profiles[(p["agency"], p["record_ref"])] = Fault(mode=p["mode"], remaining=p["count"])
+    return len(_profiles)
 
 
 def fault_state() -> dict[str, dict[str, Any]]:
     return {a: {"mode": f.mode, "remaining": f.remaining} for a, f in _faults.items()}
 
 
-def _take_fault(agency: str) -> str:
-    """Consume one fault for this request; return the mode to apply."""
-    fault = _faults[agency]
+def profile_state() -> list[dict[str, Any]]:
+    return [{"agency": a, "record_ref": r, "mode": f.mode, "remaining": f.remaining}
+            for (a, r), f in _profiles.items()]
+
+
+def _consume(fault: Fault) -> tuple[str, bool]:
+    """Use one shot of a fault. Returns (mode to apply, exhausted)."""
     if fault.mode == "none":
-        return "none"
-    if fault.remaining is not None:
-        if fault.remaining <= 0:
-            _faults[agency] = Fault()
-            return "none"
-        fault.remaining -= 1
-        if fault.remaining == 0:
-            _faults[agency] = Fault()
-    return fault.mode
+        return "none", True
+    if fault.remaining is None:
+        return fault.mode, False
+    if fault.remaining <= 0:
+        return "none", True
+    fault.remaining -= 1
+    return fault.mode, fault.remaining == 0
+
+
+def _take_fault(agency: str, record_ref: str) -> str:
+    """Consume one fault for this request; a per-record profile wins over the agency-wide fault."""
+    key = (agency, record_ref)
+    if key in _profiles:
+        mode, exhausted = _consume(_profiles[key])
+        if exhausted:
+            del _profiles[key]
+        if mode != "none":
+            return mode
+    mode, exhausted = _consume(_faults[agency])
+    if exhausted:
+        _faults[agency] = Fault()
+    return mode
 
 
 async def apply_fault(agency: str, record_ref: str) -> Response | None:
@@ -122,7 +154,7 @@ async def apply_fault(agency: str, record_ref: str) -> Response | None:
     timeout: hangs for SIM_TIMEOUT_S (default 10 s, longer than Bridger's 5 s client timeout), then 504.
     slow:    delays SIM_SLOW_S (default 2 s), then answers normally.
     """
-    mode = _take_fault(agency)
+    mode = _take_fault(agency, record_ref)
     if mode == "none":
         return None
     if mode == "slow":

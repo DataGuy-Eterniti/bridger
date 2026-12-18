@@ -1,7 +1,7 @@
 """Shared fixtures. Every test gets its own temp data dir and freshly seeded sandbox.
 
 Requests go through httpx.ASGITransport into backend.app (no real ports), and adapters use the
-same /sim URL shape as production.
+same /sim URL shape as production. Non-live tests can never reach OpenRouter: the key is blanked.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import pytest
 
 from backend.app import app
 from backend.connectors import FrscAdapter, KwirsAdapter, VioAdapter
+from simulations import app as sim_module
 from simulations import common
 from simulations.app import seed_all
 
@@ -20,16 +21,31 @@ TOKEN = "test-service-token"
 
 
 @pytest.fixture(autouse=True)
-def sandbox(tmp_path, monkeypatch):
+def sandbox(tmp_path, monkeypatch, request):
     monkeypatch.setenv("BRIDGER_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("SANDBOX_URL", SIM)
     monkeypatch.setenv("SANDBOX_SERVICE_TOKEN", TOKEN)
     monkeypatch.setenv("SIM_TIMEOUT_S", "2")
     monkeypatch.setenv("SIM_SLOW_S", "0.05")
+    monkeypatch.setenv("BRIDGER_PUBLIC_DEMO", "false")
+    monkeypatch.setenv("BRIDGER_AGENT_MODE", "llm")
+    monkeypatch.setenv("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5")
+    monkeypatch.setenv("OPENROUTER_FALLBACK_MODEL", "qwen/qwen3-coder")
+    monkeypatch.setenv("OPENROUTER_TOKEN_BUDGET", "2000000")
+    monkeypatch.setenv("DEMO_MAX_LLM_INVESTIGATIONS", "40")
+    if request.node.get_closest_marker("live") is None:
+        monkeypatch.setenv("OPENROUTER_API_KEY", "")  # default test runs must spend no credit
     common.clear_faults()
+    sim_module.reset_rate_limit()
     seed_all()
+    app.state.sandbox_transport = httpx.ASGITransport(app=app)
+    app.state.model_backoff = (0, 0, 0)
+    app.state.llm_client = None
     yield tmp_path
     common.clear_faults()
+    for attr in ("sandbox_transport", "model_backoff", "llm_client"):
+        if hasattr(app.state, attr):
+            delattr(app.state, attr)
 
 
 @pytest.fixture

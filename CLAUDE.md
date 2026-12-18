@@ -78,6 +78,18 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - Adapters (`backend/connectors`) return `AgencyResult`; outcome OK | NOT_FOUND | UNAVAILABLE | MALFORMED.
   Reconciliation (`backend/reconciliation`) is pure: `compare_payment`, `detect_duplicate_payment_ref`,
   `check_inspection`. Bridger never imports `simulations` except `backend/app.py` mounting it and seeding it.
+- Fault profiles (participant decision, M4): `data/synthetic/fault_profiles.json`, armed on seed/reset/startup.
+  DRV-DEMO-007: first 2 FRSC requests 503, then recover (S04). DRV-DEMO-008: FRSC 503 until reset (S05).
+  `BRIDGER_PUBLIC_DEMO=true` makes `/sim/admin/faults` return 403; `/sim/admin/reset` is limited to once per 10 s (429).
+
+## Agent (built in M4)
+
+- `backend/agents/`: `tools.py` (registry, Pydantic arg models → JSON schema), `llm.py` (OpenRouter calls,
+  retries, fallback model, error classes), `orchestrator.py` (`plan_mode`, loop, mid-run switch),
+  `deterministic.py` (fixed order), `executor.py` (event recording). DB: `backend/database/db.py` → `data/bridger.db`.
+- The verdict is submitted via the `generate_report` tool and stored with a `deterministic_check` and
+  `agrees_with_deterministic_check` flag; the model's verdict never overrides the deterministic assessment.
+- Tests never spend credit: `conftest.py` blanks `OPENROUTER_API_KEY`; `pytest.ini` deselects `-m live`.
 
 ## Deployment (participant decision, 18 Dec 13:30)
 
@@ -194,6 +206,9 @@ python -m scripts.check_model --model qwen/qwen3-coder # test the fallback model
 python -m uvicorn backend.app:app --port 8000          # terminal 1 (or: python -m backend.app, uses $PORT)
 python -m scripts.reset_demo                           # reseed sandbox + clear faults (app must be running)
 python -m pytest -q                                    # tests
+
+python -m scripts.run_investigation DRV-DEMO-001 [--mode deterministic] [--save results\x.txt]
+python -m pytest -m live -q                            # one real OpenRouter investigation (spends credit)
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)
 cd frontend; npm install; npm run dev                  # terminal 2 -> http://localhost:5173

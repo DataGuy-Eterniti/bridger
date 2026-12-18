@@ -9,9 +9,12 @@ Routes (relative to the mount):
 
 from __future__ import annotations
 
+import os
+import time
 from typing import Literal
 
 from fastapi import APIRouter, FastAPI
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import common, frsc, kwirs, vio
@@ -20,12 +23,35 @@ AGENCY_MODULES = {"kwirs": kwirs, "vio": vio, "frsc": frsc}
 
 
 def seed_all() -> dict[str, int]:
-    return {name: module.seed() for name, module in AGENCY_MODULES.items()}
+    """Reseed every agency DB and re-arm the per-application fault profiles."""
+    seeded = {name: module.seed() for name, module in AGENCY_MODULES.items()}
+    common.arm_profiles()
+    return seeded
 
 
 def ensure_seeded() -> dict[str, int]:
-    """Seed only the agency databases that are empty. Returns rows seeded per agency."""
-    return {name: module.seed() for name, module in AGENCY_MODULES.items() if module.is_empty()}
+    """Startup: seed only empty agency DBs; always (re)arm fault profiles (they live in memory)."""
+    seeded = {name: module.seed() for name, module in AGENCY_MODULES.items() if module.is_empty()}
+    common.arm_profiles()
+    return seeded
+
+
+def public_demo() -> bool:
+    return os.getenv("BRIDGER_PUBLIC_DEMO", "").strip().lower() in ("1", "true", "yes")
+
+
+RESET_MIN_INTERVAL_S = 10.0
+_last_reset: float | None = None
+
+
+def reset_rate_limit() -> None:
+    global _last_reset
+    _last_reset = None
+
+
+def _forbidden_in_public_demo() -> JSONResponse:
+    return JSONResponse({"error": "FORBIDDEN", "detail": "Fault injection is disabled on the public demo.",
+                         "retrieved_at": common.now_iso()}, status_code=403)
 
 
 admin = APIRouter(prefix="/admin", tags=["Sandbox admin"])
@@ -37,21 +63,39 @@ class FaultRequest(BaseModel):
     count: int | None = Field(default=None, ge=1, description="Next N requests fail; null = persistent")
 
 
+def _fault_body() -> dict:
+    return {"faults": common.fault_state(), "profiles": common.profile_state(), "retrieved_at": common.now_iso()}
+
+
 @admin.get("/faults")
 async def get_faults():
-    return {"faults": common.fault_state(), "retrieved_at": common.now_iso()}
+    if public_demo():
+        return _forbidden_in_public_demo()
+    return _fault_body()
 
 
 @admin.post("/faults")
 async def post_fault(req: FaultRequest):
+    if public_demo():
+        return _forbidden_in_public_demo()
     common.set_fault(req.agency, req.mode, req.count)
-    return {"faults": common.fault_state(), "retrieved_at": common.now_iso()}
+    return _fault_body()
 
 
 @admin.post("/reset")
 async def reset():
+    """Reseed all agencies, clear faults, re-arm profiles. At most once per RESET_MIN_INTERVAL_S."""
+    global _last_reset
+    now = time.monotonic()
+    if _last_reset is not None and now - _last_reset < RESET_MIN_INTERVAL_S:
+        wait = RESET_MIN_INTERVAL_S - (now - _last_reset)
+        return JSONResponse({"error": "RATE_LIMITED", "detail": f"Reset allowed once per "
+                             f"{RESET_MIN_INTERVAL_S:g} s; retry in {wait:.0f} s.", "retrieved_at": common.now_iso()},
+                            status_code=429, headers={"Retry-After": str(max(1, round(wait)))})
+    _last_reset = now
     common.clear_faults()
-    return {"reset": True, "seeded": seed_all(), "faults": common.fault_state(), "retrieved_at": common.now_iso()}
+    seeded = seed_all()
+    return {"reset": True, "seeded": seeded, **_fault_body()}
 
 
 sim_app = FastAPI(

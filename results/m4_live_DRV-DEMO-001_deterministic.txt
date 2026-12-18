@@ -1,0 +1,61 @@
+Started INV-20261218-F0FE86 for DRV-DEMO-001: DETERMINISTIC FALLBACK — not AI inference
+#01 DECISION    REQUESTED_DETERMINISTIC  | DETERMINISTIC FALLBACK — not AI inference (deterministic mode requested)
+#02 DECISION    DETERMINISTIC_FALLBACK  | DETERMINISTIC FALLBACK — not AI inference: fixed tool order
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-001"})
+#04 TOOL_RESULT get_licence_application -> OK (16 ms)  | FRSC DRV-DEMO-001: stage PAYMENT_VERIFICATION, payment ref KWIRS-PAY-0001
+#05 TOOL_CALL   get_regulatory_record({"application_id":"DRV-DEMO-001"})
+#06 TOOL_RESULT get_regulatory_record -> OK (0 ms)  | FRSC DRV-DEMO-001: payment PENDING, KWIRS-PAY-0001, NGN 13500
+#07 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-001"})
+#08 TOOL_RESULT get_revenue_record -> OK (0 ms)  | KW-IRS DRV-DEMO-001: KWIRS-PAY-0001 CONFIRMED NGN 13500
+#09 TOOL_CALL   verify_payment_reference({"transaction_ref":"KWIRS-PAY-0001"})
+#10 TOOL_RESULT verify_payment_reference -> OK (0 ms)  | KW-IRS KWIRS-PAY-0001: 1 record(s); unique
+#11 TOOL_CALL   get_inspection_status({"application_id":"DRV-DEMO-001"})
+#12 TOOL_RESULT get_inspection_status -> OK (0 ms)  | VIO DRV-DEMO-001: competency CONFIRMED
+#13 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-001"})
+#14 TOOL_RESULT compare_identifiers -> PENDING_SYNC (0 ms)  | Exact match check DRV-DEMO-001: PENDING_SYNC
+#15 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-001"})
+#16 TOOL_RESULT get_workflow_status -> PENDING_SYNC (16 ms)  | Workflow DRV-DEMO-001: PENDING_SYNC, blocking FRSC
+#17 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-001","category":"PAYMENT_SYNC","assigned_agency":"FRSC","summary":"Payment confirmed at K...)
+#18 TOOL_RESULT create_resolution_case -> REUSED (0 ms)  | Reused open case CASE-20261218-9A57AB PAYMENT_SYNC -> FRSC
+#19 TOOL_CALL   generate_report({"status":"PENDING_SYNC","blocking_agency":"FRSC","recommended_action":"Payment confirmed at KW-IRS with exact match;...)
+#20 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict PENDING_SYNC, blocking FRSC
+
+Investigation INV-20261218-F0FE86  application DRV-DEMO-001
+Mode:     DETERMINISTIC_FALLBACK  (DETERMINISTIC FALLBACK — not AI inference)  fallback_reason=REQUESTED_DETERMINISTIC
+Model:    -
+Status:   COMPLETED   duration 828 ms   model turns 0   tool calls 9
+Tokens:   prompt 0  completion 0  total 0
+Verdict:
+  status             PENDING_SYNC
+  blocking_agency    FRSC
+  recommended_action Payment confirmed at KW-IRS with exact match; FRSC payment verification can be synced by the policy-checked sandbox action.
+  evidence_refs      FRSC:DRV-DEMO-001, KWIRS:DRV-DEMO-001, KWIRS:KWIRS-PAY-0001, VIO:DRV-DEMO-001
+  case_id            CASE-20261218-9A57AB
+  summary            DETERMINISTIC FALLBACK — not AI inference. DRV-DEMO-001: PENDING_SYNC.
+  deterministic check PENDING_SYNC / FRSC  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "PENDING_SYNC",
+  "blocking_agency": "FRSC",
+  "recommended_action": "Payment confirmed at KW-IRS with exact match; FRSC payment verification can be synced by the policy-checked sandbox action.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-001",
+    "KWIRS:DRV-DEMO-001",
+    "KWIRS:KWIRS-PAY-0001",
+    "VIO:DRV-DEMO-001"
+  ],
+  "summary": "DETERMINISTIC FALLBACK \u2014 not AI inference. DRV-DEMO-001: PENDING_SYNC.",
+  "application_id": "DRV-DEMO-001",
+  "case_id": "CASE-20261218-9A57AB",
+  "deterministic_check": {
+    "status": "PENDING_SYNC",
+    "blocking_agency": "FRSC",
+    "conflict_type": null,
+    "recommended_action": "Payment confirmed at KW-IRS with exact match; FRSC payment verification can be synced by the policy-checked sandbox action.",
+    "case_category": "PAYMENT_SYNC"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "DETERMINISTIC_FALLBACK",
+  "label": "DETERMINISTIC FALLBACK \u2014 not AI inference"
+}

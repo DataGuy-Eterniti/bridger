@@ -1,0 +1,207 @@
+"""Investigation orchestrator: OpenRouter tool-calling loop with a labelled deterministic fallback.
+
+Mode is planned before the run (plan_mode). An LLM run switches to DETERMINISTIC FALLBACK mid-run on
+401/402/403, or when every allowed model is unavailable. Limits: <=10 model turns, <=15 tool calls,
+60 s wall clock, max_tokens 800 per turn. Only one-line summaries are stored, never model reasoning.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+
+from backend import config
+from backend.connectors import FrscAdapter, KwirsAdapter, VioAdapter
+from backend.database import db
+
+from .deterministic import LABEL, run_deterministic
+from .executor import Recorder, call_tool
+from .llm import ModelAccessError, ModelCaller, ModelUnavailable, make_client
+from .prompts import SYSTEM_PROMPT, user_task
+from .tools import ToolContext, openai_tools
+
+log = logging.getLogger("bridger.agent")
+
+LLM = "LLM"
+FALLBACK = "DETERMINISTIC_FALLBACK"
+
+
+@dataclass(frozen=True)
+class Limits:
+    max_turns: int = 10
+    max_tool_calls: int = 15
+    wall_clock_s: float = 60.0
+    max_tokens: int = 800
+
+
+@dataclass(frozen=True)
+class ModePlan:
+    requested_mode: str
+    mode: str
+    llm_attempted: bool
+    model: str | None
+    fallback_reason: str | None
+    reason_detail: str
+
+
+def plan_mode(requested: str | None) -> ModePlan:
+    """Decide LLM vs labelled deterministic fallback before the run starts."""
+    req = (requested or config.agent_mode()).lower()
+
+    def fallback(reason: str, detail: str) -> ModePlan:
+        return ModePlan(req, FALLBACK, False, None, reason, detail)
+
+    if req == "deterministic":
+        if requested is None:
+            return fallback("CONFIGURED_DETERMINISTIC", "BRIDGER_AGENT_MODE=deterministic")
+        return fallback("REQUESTED_DETERMINISTIC", "deterministic mode requested")
+    if not config.api_key():
+        return fallback("MODEL_ACCESS_DENIED", "OPENROUTER_API_KEY missing")
+    models = [m for m in (config.primary_model(), config.fallback_model()) if m in config.ALLOWED_MODELS]
+    if not models:
+        return fallback("MODEL_NOT_ALLOWED", "configured models are not in the allowed list")
+    if db.total_tokens() >= config.token_budget():
+        return fallback("MODEL_BUDGET_REACHED", f"token budget {config.token_budget()} reached")
+    if db.count_llm_investigations() >= config.demo_max_llm_investigations():
+        return fallback("DEMO_LIMIT_REACHED",
+                        f"DEMO_MAX_LLM_INVESTIGATIONS={config.demo_max_llm_investigations()} reached")
+    return ModePlan(req, LLM, True, models[0], None, "")
+
+
+def start_investigation(application_id: str, requested: str | None) -> tuple[str, ModePlan]:
+    plan = plan_mode(requested)
+    inv_id = db.create_investigation(application_id, plan.requested_mode, plan.mode, plan.llm_attempted,
+                                     plan.model, plan.fallback_reason)
+    return inv_id, plan
+
+
+async def run_investigation(inv_id: str, application_id: str, plan: ModePlan, *,
+                            transport: httpx.AsyncBaseTransport | None = None, llm_client: Any = None,
+                            backoff: tuple[float, ...] = (2, 4, 8), limits: Limits = Limits()) -> None:
+    """Run to completion and persist the result. Never raises."""
+    started = time.monotonic()
+    deadline = started + limits.wall_clock_s
+    rec = Recorder(inv_id)
+    status, mode, fallback_reason = "FAILED", plan.mode, plan.fallback_reason
+    ctx: ToolContext | None = None
+    try:
+        async with httpx.AsyncClient(transport=transport, timeout=config.DEFAULT_CONNECTOR_TIMEOUT_S) as http:
+            adapter_kw = dict(client=http)
+            ctx = ToolContext(inv_id, application_id, KwirsAdapter(**adapter_kw), VioAdapter(**adapter_kw),
+                              FrscAdapter(**adapter_kw))
+            if plan.mode == LLM:
+                rec("DECISION", outcome="LLM", model=plan.model,
+                    summary=f"LLM investigation with {plan.model} (fallback {config.fallback_model()})")
+                switched = await _run_llm(ctx, rec, plan, llm_client, backoff, limits, deadline)
+                if switched is not None:
+                    mode, fallback_reason = FALLBACK, switched
+                    db.update_investigation(inv_id, mode=FALLBACK, fallback_reason=switched)
+                    await run_deterministic(ctx, rec, deadline)
+            else:
+                rec("DECISION", outcome=plan.fallback_reason, summary=f"{LABEL} ({plan.reason_detail})")
+                await run_deterministic(ctx, rec, deadline)
+        status = "COMPLETED" if ctx.verdict else "INCOMPLETE"
+    except Exception as exc:  # recorded, never propagated into the server
+        log.exception("investigation %s failed", inv_id)
+        rec("ERROR", outcome="INTERNAL_ERROR", summary=f"Investigation failed: {type(exc).__name__}")
+    finally:
+        verdict = ctx.verdict if ctx else None
+        if verdict is not None:
+            verdict = {**verdict, "mode": mode,
+                       "label": LABEL if mode == FALLBACK else "AI investigation (LLM tool calling)"}
+        db.update_investigation(inv_id, status=status, verdict=verdict, finished_at=db.now_iso(),
+                                duration_ms=round((time.monotonic() - started) * 1000))
+
+
+async def _run_llm(ctx: ToolContext, rec: Recorder, plan: ModePlan, llm_client: Any,
+                   backoff: tuple[float, ...], limits: Limits, deadline: float) -> str | None:
+    """Run the tool-calling loop. Returns a fallback reason if the run must switch to deterministic."""
+    def on_error(model: str, error: str, attempt: int) -> None:
+        rec("ERROR", outcome="MODEL_ERROR", model=model, summary=f"{model} attempt {attempt}: {error}")
+
+    try:
+        client = llm_client if llm_client is not None else make_client()
+        caller = ModelCaller(client, [config.primary_model(), config.fallback_model()], backoff=backoff,
+                             on_error=on_error)
+    except ModelUnavailable as exc:
+        rec("DECISION", outcome=exc.code, summary=f"Switching to {LABEL}: {exc.detail}")
+        return exc.code
+
+    messages: list[dict[str, Any]] = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": user_task(ctx.application_id)},
+    ]
+    tools = openai_tools()
+    nudged = False
+    stop_reason = "TURN_LIMIT"
+
+    for _turn in range(limits.max_turns):
+        if time.monotonic() >= deadline:
+            stop_reason = "TIME_LIMIT"
+            break
+        try:
+            response, model, latency_ms = await caller.complete(
+                deadline, messages=messages, tools=tools, tool_choice="auto", max_tokens=limits.max_tokens,
+                extra_body={"usage": {"include": True}},
+            )
+        except (ModelAccessError, ModelUnavailable) as exc:
+            if exc.code == "TIME_LIMIT":
+                stop_reason = "TIME_LIMIT"
+                break
+            rec("DECISION", outcome=exc.code, summary=f"Switching this run to {LABEL}: {exc.detail}")
+            return exc.code
+
+        usage = response.usage
+        pt = getattr(usage, "prompt_tokens", 0) or 0
+        ct = getattr(usage, "completion_tokens", 0) or 0
+        cost = (getattr(usage, "model_extra", None) or {}).get("cost") if usage else None
+        db.add_usage(ctx.investigation_id, pt, ct, float(cost) if isinstance(cost, (int, float)) else None)
+        if model != plan.model:
+            db.update_investigation(ctx.investigation_id, model=model)
+
+        message = response.choices[0].message
+        calls = list(message.tool_calls or [])
+        names = [c.function.name for c in calls]
+        rec("MODEL_TURN", model=model, outcome="TOOL_CALLS" if calls else "TEXT", latency_ms=latency_ms,
+            prompt_tokens=pt, completion_tokens=ct,
+            summary=f"Requested {', '.join(n[:40] for n in names)}" if calls else "Replied without a tool call")
+
+        if not calls:
+            if nudged:
+                stop_reason = "NO_VERDICT"
+                break
+            nudged = True
+            messages.append({"role": "assistant", "content": message.content or ""})
+            messages.append({"role": "user", "content": "Finish now by calling generate_report with your verdict."})
+            continue
+
+        messages.append({
+            "role": "assistant", "content": message.content or None,
+            "tool_calls": [{"id": c.id, "type": "function",
+                            "function": {"name": c.function.name, "arguments": c.function.arguments or "{}"}}
+                           for c in calls],
+        })
+        limit_hit = False
+        for c in calls:
+            if ctx.tool_calls >= limits.max_tool_calls:
+                if not limit_hit:
+                    rec("ERROR", outcome="TOOL_CALL_LIMIT", summary=f"Tool call limit {limits.max_tool_calls} reached")
+                limit_hit = True
+                result: dict[str, Any] = {"error": "TOOL_CALL_LIMIT"}
+            else:
+                result = await call_tool(ctx, rec, c.function.name, c.function.arguments, deadline)
+            messages.append({"role": "tool", "tool_call_id": c.id, "name": c.function.name,
+                             "content": json.dumps(result, default=str)})
+        if ctx.verdict is not None:
+            return None
+        if limit_hit:
+            stop_reason = "TOOL_CALL_LIMIT"
+            break
+
+    rec("ERROR", outcome=stop_reason, summary=f"LLM run stopped without a verdict: {stop_reason}")
+    return None

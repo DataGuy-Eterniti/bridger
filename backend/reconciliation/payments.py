@@ -39,6 +39,7 @@ class PaymentComparison(BaseModel):
     conflict_type: ConflictType | None = None
     fields: tuple[str, ...] = ()
     detail: str
+    unavailable_agency: Literal["KWIRS", "FRSC"] | None = None  # set when UNKNOWN because a source failed
 
 
 class DuplicateFlag(BaseModel):
@@ -55,8 +56,8 @@ class InspectionCheck(BaseModel):
     certificate_ref: str | None = None
 
 
-def _unknown(detail: str) -> PaymentComparison:
-    return PaymentComparison(status="UNKNOWN", detail=detail)
+def _unknown(detail: str, agency: str | None = None) -> PaymentComparison:
+    return PaymentComparison(status="UNKNOWN", detail=detail, unavailable_agency=agency)
 
 
 def _conflict(kind: ConflictType, fields: Iterable[str], detail: str) -> PaymentComparison:
@@ -67,7 +68,7 @@ def compare_payment(kwirs: AgencyResult, frsc: AgencyResult) -> PaymentCompariso
     """Compare KW-IRS (authoritative for payment) against FRSC's view of one application."""
     for result in (kwirs, frsc):
         if result.outcome in (Outcome.UNAVAILABLE, Outcome.MALFORMED):
-            return _unknown(f"{result.agency} {result.outcome.value}: {result.error or 'no detail'}")
+            return _unknown(f"{result.agency} {result.outcome.value}: {result.error or 'no detail'}", result.agency)
 
     if frsc.outcome == Outcome.NOT_FOUND or not isinstance(frsc.data, FrscApplication):
         return _conflict("MISSING_RECORD", ["frsc.application"], "FRSC has no record of this application.")

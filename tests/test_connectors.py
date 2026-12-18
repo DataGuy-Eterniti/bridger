@@ -20,8 +20,8 @@ SCENARIOS = {
     "DRV-DEMO-004": (OK, OK, OK),
     "DRV-DEMO-005": (OK, OK, OK),
     "DRV-DEMO-006": (OK, OK, OK),
-    "DRV-DEMO-007": (OK, OK, OK),
-    "DRV-DEMO-008": (OK, OK, OK),
+    "DRV-DEMO-007": (OK, OK, UNAVAILABLE),  # fault profile: first 2 FRSC requests 503
+    "DRV-DEMO-008": (OK, OK, UNAVAILABLE),  # fault profile: FRSC 503 until reset
     "DRV-UNKNOWN-999": (NOT_FOUND, NOT_FOUND, NOT_FOUND),
 }
 
@@ -103,14 +103,46 @@ async def test_slow_still_succeeds(adapters, http):
     assert (await kwirs.get_payment("KWIRS-PAY-0001")).outcome == OK
 
 
-async def test_transient_fault_recovers_and_persistent_does_not(adapters, http):
+async def test_agency_wide_counted_and_persistent_faults(adapters, http):
     _, _, frsc = adapters
-    await _fault(http, "frsc", "http_503", 1)  # DRV-DEMO-007 style
-    assert (await frsc.get_application("DRV-DEMO-007")).outcome == UNAVAILABLE
-    assert (await frsc.get_application("DRV-DEMO-007")).outcome == OK
-    await _fault(http, "frsc", "http_503", None)  # DRV-DEMO-008 style
+    await _fault(http, "frsc", "http_503", 1)
+    assert (await frsc.get_application("DRV-DEMO-002")).outcome == UNAVAILABLE
+    assert (await frsc.get_application("DRV-DEMO-002")).outcome == OK
+    await _fault(http, "frsc", "http_503", None)
     for _ in range(4):
+        assert (await frsc.get_application("DRV-DEMO-002")).outcome == UNAVAILABLE
+
+
+async def test_profile_007_fails_twice_then_recovers(adapters):
+    _, _, frsc = adapters
+    outcomes = [(await frsc.get_application("DRV-DEMO-007")).outcome for _ in range(4)]
+    assert outcomes == [UNAVAILABLE, UNAVAILABLE, OK, OK]
+
+
+async def test_profile_008_fails_until_reset(adapters, http):
+    _, _, frsc = adapters
+    for _ in range(5):
         assert (await frsc.get_application("DRV-DEMO-008")).outcome == UNAVAILABLE
+    assert (await http.post("/sim/admin/reset")).status_code == 200
+    assert (await frsc.get_application("DRV-DEMO-008")).outcome == UNAVAILABLE  # re-armed by reset
+
+
+async def test_profiles_only_hit_their_own_application(adapters):
+    kwirs, vio, frsc = adapters
+    assert (await frsc.get_application("DRV-DEMO-001")).outcome == OK
+    assert (await kwirs.get_payments_for_application("DRV-DEMO-008")).outcome == OK
+    assert (await vio.get_inspections("DRV-DEMO-008")).outcome == OK
+
+
+async def test_reset_rearms_007_profile(adapters, http):
+    _, _, frsc = adapters
+    for _ in range(3):
+        await frsc.get_application("DRV-DEMO-007")
+    assert (await frsc.get_application("DRV-DEMO-007")).outcome == OK
+    from simulations import app as sim_module
+    sim_module.reset_rate_limit()
+    assert (await http.post("/sim/admin/reset")).status_code == 200
+    assert (await frsc.get_application("DRV-DEMO-007")).outcome == UNAVAILABLE
 
 
 def _mock_adapter(cls, handler):

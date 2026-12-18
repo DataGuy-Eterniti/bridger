@@ -1,0 +1,7 @@
+{
+  "_comment": "Per-application fault profiles, armed on every seed/reset and on app startup. They make the outage demos work on the public demo without /sim/admin/faults. count = number of matching requests that fail, null = every request until reset.",
+  "profiles": [
+    {"agency": "frsc", "record_ref": "DRV-DEMO-007", "mode": "http_503", "count": 2, "scenario": "S04 transient outage: first 2 FRSC requests fail, then recover"},
+    {"agency": "frsc", "record_ref": "DRV-DEMO-008", "mode": "http_503", "count": null, "scenario": "S05 persistent outage: every FRSC request fails until reset"}
+  ]
+}
