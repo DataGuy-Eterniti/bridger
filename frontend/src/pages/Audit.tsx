@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { AuditEvent } from "../api";
 import { Chip, Empty, ErrorBox, Loading, Mono, PageTitle, TableBox, fmtTime, td, th } from "../components/ui";
+import { TriggerChip } from "../components/Triggers";
 import { useApi } from "../hooks";
 
 export default function Audit() {
@@ -45,7 +46,7 @@ export default function Audit() {
         <TableBox>
           <thead>
             <tr><th className={th}>#</th><th className={th}>Time</th><th className={th}>Actor</th><th className={th}>Action</th>
-              <th className={th}>Resource</th><th className={th}>Outcome</th><th className={th}>Policy reasons / detail</th></tr>
+              <th className={th}>Resource</th><th className={th}>Outcome</th><th className={th}>Trigger</th><th className={th}>Policy reasons / detail</th></tr>
           </thead>
           <tbody>
             {filtered.map((e) => (
@@ -56,6 +57,7 @@ export default function Audit() {
                 <td className={td}><Mono>{e.action}</Mono></td>
                 <td className={td}><Mono className="text-steel">{e.resource}</Mono></td>
                 <td className={td}><Chip value={e.outcome} /></td>
+                <td className={td}><TriggerChip trigger={e.trigger} /></td>
                 <td className={`${td} text-[13px]`}>
                   {e.policy_reasons?.length ? <p className="font-mono text-[12px] text-err">{e.policy_reasons.join(", ")}</p> : null}
                   <span className="text-steel">{e.detail}</span>

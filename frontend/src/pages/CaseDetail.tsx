@@ -4,6 +4,7 @@ import { post, type AgencyEvidence, type AuditEvent, type Case, type CaseEvidenc
 import {
   AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Field, Loading, Mono, PageTitle, Panel, TableBox, fmtTime, td, th,
 } from "../components/ui";
+import { TriggerChip } from "../components/Triggers";
 import { useApi } from "../hooks";
 
 const HIDDEN = new Set(["notes"]);
@@ -71,7 +72,7 @@ export default function CaseDetail() {
         <Link to="/cases" className="font-mono text-[12px] text-ion hover:underline">All cases →</Link>
       </PageTitle>
 
-      <Panel title="Case" action={<Chip value={c.status} />}>
+      <Panel title="Case" action={<span className="flex flex-wrap items-center gap-2"><TriggerChip trigger={c.trigger} actor={c.trigger_actor} /><Chip value={c.status} /></span>}>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Application"><Mono>{c.application_id}</Mono></Field>
           <Field label="Category"><Mono>{c.category}</Mono></Field>

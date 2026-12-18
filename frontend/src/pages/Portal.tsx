@@ -4,6 +4,7 @@ import { AGENCY_TITLE } from "../auth";
 import {
   AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Loading, Mono, PageTitle, Panel, Stat, StatGrid, TableBox, fmtTime, input, td, th,
 } from "../components/ui";
+import { RoadsidePanel, TriggerChip } from "../components/Triggers";
 import { useApi } from "../hooks";
 
 const INTRO: Record<Exclude<Agency, "BRIDGER_OPS">, string> = {
@@ -54,6 +55,7 @@ function ActivityFeed() {
               <Mono className="text-text">{e.application_id}</Mono>
               <Mono className="text-steel">{e.tool}</Mono>
               <Chip value={e.outcome} />
+              <TriggerChip trigger={e.trigger} />
               {e.latency_ms != null && <Mono className="text-[12px] text-steel">{e.latency_ms} ms</Mono>}
             </div>
             <p className="text-[13px] text-text">{e.summary}</p>
@@ -250,6 +252,7 @@ export default function Portal({ agency }: { agency: Exclude<Agency, "BRIDGER_OP
         </StatGrid>
       )}
 
+      {agency === "VIO" && <RoadsidePanel onDone={refresh} />}
       {agency === "VIO" && <EndorsementForm preset={missing?.application_id ?? ""} onDone={refresh} />}
 
       <div className="grid gap-6 2xl:grid-cols-2">

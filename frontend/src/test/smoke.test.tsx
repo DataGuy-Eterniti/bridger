@@ -192,3 +192,37 @@ describe("Session expiry", () => {
     meStatus = 401;
   });
 });
+
+describe("VIO roadside verification panel", () => {
+  it("starts a verification and shows the minimal result card", async () => {
+    localStorage.removeItem("bridger.theme");
+    window.history.pushState({}, "", "/portal/vio");
+    const result = {
+      request_id: "REQ-1", application_id: "DRV-DEMO-010", status: "COMPLETED", done: true, trigger: "VIO_ROADSIDE", mode: "LLM",
+      progress: [{ step: 4, label: "Checked the FRSC licence record", outcome: "OK" }],
+      result: { renewal_payment_confirmed: true, records_agree_across_agencies: true,
+                licence: { licence_number: "KW-LIC-0010", licence_status: "VALID", licence_expiry: "2029-12-17", source: "FRSC (fresh read)" },
+                case: { id: "CASE-X", status: "RESOLVED" }, time_taken_ms: 8200 },
+    };
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+      if (url.startsWith("/api/auth/me")) return json({ user: { id: "U2", email: "vio@bridger.demo", name: "Demo VIO Officer", agency: "VIO", agency_name: "VIO" } });
+      if (url === "/api/portal/vio/verifications" && init?.method === "POST") return json({ request_id: "REQ-1" }, 202);
+      if (url.startsWith("/api/portal/vio/verifications/REQ-1")) return json(result);
+      if (url.startsWith("/api/portal/summary")) return json({ agency: "VIO", agency_name: "VIO", cases: { open: 0, escalated: 0, resolved: 1, total: 1 }, approvals_waiting: 0, sandbox_health: { status: "UP", latency_ms: 3 }, automation_today: { bridger_actions_on_your_system: 1, policy_guarded_writes: 0, automatic_retries: 0 } });
+      if (url.startsWith("/api/portal/cases")) return json({ cases: [] });
+      if (url.startsWith("/api/portal/approvals")) return json({ approvals: [] });
+      if (url.startsWith("/api/portal/activity")) return json({ events: [] });
+      return json({}, 404);
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Verify now" }));
+    const card = await screen.findByTestId("roadside-result");
+    expect(card).toHaveTextContent("Renewal payment confirmed");
+    expect(card).toHaveTextContent("YES");
+    expect(card).toHaveTextContent("VALID");
+    expect(card).toHaveTextContent("CASE-X");
+    expect(card).toHaveTextContent("8.2 s");
+    expect(card.textContent?.toLowerCase()).not.toMatch(/fine|offence|penalt/);
+  });
+});

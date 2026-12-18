@@ -51,6 +51,7 @@ export interface Metrics {
   investigations_total: number;
   investigations_by_status: Record<string, number>;
   investigations_by_mode: Record<string, number>;
+  investigations_by_trigger: Record<string, number>;
   cases_open: number;
   cases_resolved: number;
   cases_escalated: number;
@@ -92,6 +93,8 @@ export interface Case {
   updated_at: string | null;
   resolved_at: string | null;
   resolved_by: string | null;
+  trigger?: string | null;
+  trigger_actor?: string | null;
   history?: { at: string; actor: string; from_status: string | null; to_status: string; note: string }[];
   authorisations?: Authorisation[];
 }
@@ -130,6 +133,8 @@ export interface Investigation {
   status: string;
   mode: "LLM" | "DETERMINISTIC_FALLBACK";
   mode_label: string;
+  trigger?: string;
+  trigger_actor?: string | null;
   continuation_label?: string;
   model: string | null;
   fallback_reason: string | null;
@@ -169,6 +174,7 @@ export interface AuditEvent {
   policy_reasons: string[] | null;
   investigation_id: string | null;
   detail: string | null;
+  trigger?: string | null;
 }
 
 export interface CitizenView {
@@ -219,6 +225,7 @@ export interface PortalEvent {
   id: number;
   investigation_id: string;
   application_id: string;
+  trigger?: string | null;
   type: string;
   tool: string | null;
   outcome: string | null;

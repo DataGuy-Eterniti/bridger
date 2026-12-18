@@ -1,12 +1,69 @@
 {
   "_comment": "Synthetic VIO sandbox inspections. DRV-DEMO-003 deliberately has no record (scenario S03).",
   "inspections": [
-    {"inspection_id": "VIO-INS-0001", "application_id": "DRV-DEMO-001", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0001", "inspected_at": "2026-12-11T10:00:00+01:00"},
-    {"inspection_id": "VIO-INS-0002", "application_id": "DRV-DEMO-002", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0002", "inspected_at": "2026-12-10T10:00:00+01:00"},
-    {"inspection_id": "VIO-INS-0004", "application_id": "DRV-DEMO-004", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0004", "inspected_at": "2026-12-13T10:00:00+01:00"},
-    {"inspection_id": "VIO-INS-0005", "application_id": "DRV-DEMO-005", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0005", "inspected_at": "2026-12-14T10:00:00+01:00"},
-    {"inspection_id": "VIO-INS-0006", "application_id": "DRV-DEMO-006", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0006", "inspected_at": "2026-12-14T11:00:00+01:00"},
-    {"inspection_id": "VIO-INS-0007", "application_id": "DRV-DEMO-007", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0007", "inspected_at": "2026-12-15T10:00:00+01:00"},
-    {"inspection_id": "VIO-INS-0008", "application_id": "DRV-DEMO-008", "type": "DRIVING_COMPETENCY", "status": "PASSED", "certificate_ref": "VIO-CERT-0008", "inspected_at": "2026-12-15T11:00:00+01:00"}
+    {
+      "inspection_id": "VIO-INS-0001",
+      "application_id": "DRV-DEMO-001",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0001",
+      "inspected_at": "2026-12-11T10:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0002",
+      "application_id": "DRV-DEMO-002",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0002",
+      "inspected_at": "2026-12-10T10:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0004",
+      "application_id": "DRV-DEMO-004",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0004",
+      "inspected_at": "2026-12-13T10:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0005",
+      "application_id": "DRV-DEMO-005",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0005",
+      "inspected_at": "2026-12-14T10:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0006",
+      "application_id": "DRV-DEMO-006",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0006",
+      "inspected_at": "2026-12-14T11:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0007",
+      "application_id": "DRV-DEMO-007",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0007",
+      "inspected_at": "2026-12-15T10:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0008",
+      "application_id": "DRV-DEMO-008",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0008",
+      "inspected_at": "2026-12-15T11:00:00+01:00"
+    },
+    {
+      "inspection_id": "VIO-INS-0010",
+      "application_id": "DRV-DEMO-010",
+      "type": "DRIVING_COMPETENCY",
+      "status": "PASSED",
+      "certificate_ref": "VIO-CERT-0010",
+      "inspected_at": "2023-11-28T10:00:00+01:00"
+    }
   ]
 }

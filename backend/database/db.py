@@ -44,7 +44,10 @@ CREATE TABLE IF NOT EXISTS investigations (
     tool_calls INTEGER NOT NULL DEFAULT 0,
     started_at TEXT NOT NULL,
     finished_at TEXT,
-    duration_ms INTEGER
+    duration_ms INTEGER,
+    trigger TEXT NOT NULL DEFAULT 'OPS_MANUAL',   -- OPS_MANUAL | VIO_ROADSIDE | CITIZEN_REPORT | MONITOR | AGENCY_ACTION
+    trigger_actor TEXT,                           -- who/what started it (email, "citizen", "monitor")
+    trigger_ref TEXT                              -- trigger request id, if any
 );
 CREATE TABLE IF NOT EXISTS investigation_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -110,7 +113,28 @@ CREATE TABLE IF NOT EXISTS audit_events (
     investigation_id TEXT,
     detail TEXT,
     user_id TEXT,                      -- signed-in officer, when a human acted
-    agency TEXT                        -- that officer's agency
+    agency TEXT,                       -- that officer's agency
+    trigger TEXT                       -- investigation trigger, when the event relates to one
+);
+CREATE TABLE IF NOT EXISTS trigger_requests (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,                -- VIO_ROADSIDE | CITIZEN_REPORT | MONITOR
+    application_id TEXT NOT NULL,
+    query TEXT,                        -- what the requester entered (licence number or application id)
+    reason TEXT,
+    note TEXT,
+    actor TEXT NOT NULL,
+    user_id TEXT,
+    agency TEXT,
+    client_hash TEXT,                  -- sha256 of client IP (citizen rate limiting), never the IP itself
+    investigation_id TEXT,
+    reused_investigation INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
 );
 CREATE TRIGGER IF NOT EXISTS audit_events_no_update BEFORE UPDATE ON audit_events
 BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
@@ -163,7 +187,9 @@ CREATE INDEX IF NOT EXISTS idx_jobs_due ON retry_jobs (status, next_attempt_at);
 """
 
 _MIGRATIONS = {"cases": {"updated_at": "TEXT", "resolved_at": "TEXT", "resolved_by": "TEXT"},
-               "audit_events": {"user_id": "TEXT", "agency": "TEXT"}}
+               "audit_events": {"user_id": "TEXT", "agency": "TEXT", "trigger": "TEXT"},
+               "investigations": {"trigger": "TEXT NOT NULL DEFAULT 'OPS_MANUAL'", "trigger_actor": "TEXT",
+                                  "trigger_ref": "TEXT"}}
 _initialised: set[Path] = set()
 
 
@@ -230,14 +256,22 @@ def _loads(value: str | None, default: Any = None) -> Any:
 
 # ------------------------------------------------------------ investigations
 
+TRIGGERS = ("OPS_MANUAL", "VIO_ROADSIDE", "CITIZEN_REPORT", "MONITOR", "AGENCY_ACTION")
+
+
 def create_investigation(application_id: str, requested_mode: str, mode: str, llm_attempted: bool,
-                         model: str | None, fallback_reason: str | None) -> str:
+                         model: str | None, fallback_reason: str | None, *, trigger: str = "OPS_MANUAL",
+                         trigger_actor: str | None = None, trigger_ref: str | None = None) -> str:
+    if trigger not in TRIGGERS:
+        raise ValueError(f"unknown trigger {trigger}")
     inv_id = new_id("INV")
     with connect() as conn:
         conn.execute(
             "INSERT INTO investigations (id, application_id, status, requested_mode, mode, llm_attempted, model, "
-            "fallback_reason, started_at) VALUES (?, ?, 'RUNNING', ?, ?, ?, ?, ?, ?)",
-            (inv_id, application_id, requested_mode, mode, int(llm_attempted), model, fallback_reason, now_iso()),
+            "fallback_reason, started_at, trigger, trigger_actor, trigger_ref) "
+            "VALUES (?, ?, 'RUNNING', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (inv_id, application_id, requested_mode, mode, int(llm_attempted), model, fallback_reason, now_iso(),
+             trigger, trigger_actor, trigger_ref),
         )
     if llm_attempted:
         usage.record_llm_investigation(inv_id, model)
@@ -289,6 +323,14 @@ def list_investigations(limit: int = 50, application_id: str | None = None) -> l
     with connect() as conn:
         rows = conn.execute(sql + " ORDER BY started_at DESC LIMIT ?", (*args, limit)).fetchall()
     return [_inv_row(r) for r in rows]
+
+
+def active_investigation(application_id: str) -> dict[str, Any] | None:
+    """An investigation for this application that is still RUNNING or WAITING_RETRY (deduplicates triggers)."""
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM investigations WHERE application_id = ? AND status IN ('RUNNING', "
+                           "'WAITING_RETRY') ORDER BY started_at DESC LIMIT 1", (application_id,)).fetchone()
+    return _inv_row(row)
 
 
 def latest_investigation(application_id: str) -> dict[str, Any] | None:
@@ -352,14 +394,17 @@ def list_events(inv_id: str, after: int = 0) -> list[dict[str, Any]]:
 
 def audit(actor: str, action: str, resource: str, outcome: str, *, policy_reasons: list[str] | None = None,
           investigation_id: str | None = None, detail: str | None = None, user_id: str | None = None,
-          agency: str | None = None) -> None:
+          agency: str | None = None, trigger: str | None = None) -> None:
     with connect() as conn:
+        if trigger is None and investigation_id:
+            row = conn.execute("SELECT trigger FROM investigations WHERE id = ?", (investigation_id,)).fetchone()
+            trigger = row[0] if row else None
         conn.execute(
             "INSERT INTO audit_events (created_at, actor, action, resource, outcome, policy_reasons, investigation_id, "
-            "detail, user_id, agency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "detail, user_id, agency, trigger) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (now_iso(), actor, action, resource, outcome,
              json.dumps(policy_reasons) if policy_reasons is not None else None, investigation_id,
-             (detail or "")[:500] or None, user_id, agency),
+             (detail or "")[:500] or None, user_id, agency, trigger),
         )
 
 
@@ -447,6 +492,10 @@ def create_or_reuse_case(application_id: str, category: str, assigned_agency: st
 def get_case(case_id: str, with_history: bool = False) -> dict[str, Any] | None:
     with connect() as conn:
         case = _case_row(conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone())
+        if case and case.get("investigation_id"):
+            row = conn.execute("SELECT trigger, trigger_actor FROM investigations WHERE id = ?",
+                               (case["investigation_id"],)).fetchone()
+            case["trigger"], case["trigger_actor"] = (row[0], row[1]) if row else (None, None)
         if case and with_history:
             case["history"] = [dict(r) for r in conn.execute(
                 "SELECT at, actor, from_status, to_status, note FROM case_history WHERE case_id = ? ORDER BY id",
@@ -643,6 +692,7 @@ def metrics() -> dict[str, Any]:
             "investigations_total": scalar("SELECT COUNT(*) FROM investigations"),
             "investigations_by_status": grouped("SELECT status, COUNT(*) FROM investigations GROUP BY status"),
             "investigations_by_mode": grouped("SELECT mode, COUNT(*) FROM investigations GROUP BY mode"),
+            "investigations_by_trigger": grouped("SELECT trigger, COUNT(*) FROM investigations GROUP BY trigger"),
             "fallback_reasons": grouped("SELECT fallback_reason, COUNT(*) FROM investigations "
                                         "WHERE fallback_reason IS NOT NULL GROUP BY fallback_reason"),
             "model_turns": scalar("SELECT COALESCE(SUM(model_turns), 0) FROM investigations"),
@@ -738,3 +788,56 @@ def session_user(token_hash: str, now: float) -> dict[str, Any] | None:
 def delete_session(token_hash: str) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+
+# ------------------------------------------------------------ trigger requests & settings
+
+def create_trigger_request(kind: str, application_id: str, actor: str, *, query: str | None = None,
+                           reason: str | None = None, note: str | None = None, user_id: str | None = None,
+                           agency: str | None = None, client_hash: str | None = None) -> dict[str, Any]:
+    req = {"id": new_id("REQ"), "kind": kind, "application_id": application_id, "query": query, "reason": reason,
+           "note": note, "actor": actor, "user_id": user_id, "agency": agency, "client_hash": client_hash,
+           "investigation_id": None, "reused_investigation": 0, "created_at": now_iso()}
+    with connect() as conn:
+        conn.execute("INSERT INTO trigger_requests (id, kind, application_id, query, reason, note, actor, user_id, "
+                     "agency, client_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                     (req["id"], kind, application_id, query, reason, note, actor, user_id, agency, client_hash,
+                      req["created_at"]))
+    return req
+
+
+def link_trigger_request(req_id: str, investigation_id: str, reused: bool) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE trigger_requests SET investigation_id = ?, reused_investigation = ? WHERE id = ?",
+                     (investigation_id, int(reused), req_id))
+
+
+def get_trigger_request(req_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM trigger_requests WHERE id = ?", (req_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def recent_trigger_requests(kind: str, client_hash: str, since_iso: str) -> int:
+    with connect() as conn:
+        return conn.execute("SELECT COUNT(*) FROM trigger_requests WHERE kind = ? AND client_hash = ? AND created_at >= ?",
+                            (kind, client_hash, since_iso)).fetchone()[0]
+
+
+def last_trigger_time(kind: str, application_id: str) -> str | None:
+    with connect() as conn:
+        row = conn.execute("SELECT MAX(created_at) FROM trigger_requests WHERE kind = ? AND application_id = ?",
+                           (kind, application_id)).fetchone()
+    return row[0] if row else None
+
+
+def get_setting(key: str, default: str | None = None) -> str | None:
+    with connect() as conn:
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with connect() as conn:
+        conn.execute("INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE "
+                     "SET value = excluded.value, updated_at = excluded.updated_at", (key, value, now_iso()))

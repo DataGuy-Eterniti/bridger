@@ -37,7 +37,7 @@ def _public(inv: dict) -> dict:
 async def create_investigation(req: InvestigationRequest, background: BackgroundTasks, request: Request,
                                user: User = Depends(require(*STAFF))):
     application_id = canonical(req.application_id)
-    inv_id, plan = start_investigation(application_id, req.mode)
+    inv_id, plan = start_investigation(application_id, req.mode, trigger="OPS_MANUAL", trigger_actor=user.email)
     db.audit(user.actor, "INVESTIGATION_REQUESTED", f"application:{application_id}", plan.mode, investigation_id=inv_id,
              user_id=user.id, agency=user.agency)
     state = request.app.state

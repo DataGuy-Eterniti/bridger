@@ -22,16 +22,26 @@ from . import common, frsc, kwirs, vio
 AGENCY_MODULES = {"kwirs": kwirs, "vio": vio, "frsc": frsc}
 
 
+def _seed(name: str) -> int:
+    count = AGENCY_MODULES[name].seed()
+    common.store_fingerprint(name)
+    return count
+
+
 def seed_all() -> dict[str, int]:
     """Reseed every agency DB and re-arm the per-application fault profiles."""
-    seeded = {name: module.seed() for name, module in AGENCY_MODULES.items()}
+    seeded = {name: _seed(name) for name in AGENCY_MODULES}
     common.arm_profiles()
     return seeded
 
 
 def ensure_seeded() -> dict[str, int]:
-    """Startup: seed only empty agency DBs; always (re)arm fault profiles (they live in memory)."""
-    seeded = {name: module.seed() for name, module in AGENCY_MODULES.items() if module.is_empty()}
+    """Startup: seed agency DBs that are empty OR whose seed file changed since they were seeded (so new synthetic
+    scenarios appear without a manual reset); always (re)arm fault profiles (they live in memory)."""
+    seeded = {}
+    for name, module in AGENCY_MODULES.items():
+        if module.is_empty() or common.stored_fingerprint(name) != common.seed_fingerprint(name):
+            seeded[name] = _seed(name)
     common.arm_profiles()
     return seeded
 

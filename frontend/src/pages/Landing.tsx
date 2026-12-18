@@ -250,6 +250,15 @@ export default function Landing() {
             </li>
           ))}
         </ul>
+        <div className="cells grid-cols-1 border-t border-grid">
+          <div className="flex flex-wrap items-start gap-4 p-6 sm:p-8">
+            <span className="text-ion"><Icon.Escalate /></span>
+            <TwoTone lead="Triggered by the people who hit the problem." className="max-w-3xl">
+              A VIO officer verifying a licence at the roadside, a citizen reporting that a paid fee still shows pending,
+              or a monitor spotting a stalled record can start the same investigation, under the same policy and audit.
+            </TwoTone>
+          </div>
+        </div>
       </Section>
 
       {/* 04 Safety */}

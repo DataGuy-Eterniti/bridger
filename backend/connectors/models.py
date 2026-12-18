@@ -52,6 +52,10 @@ class FrscApplication(BaseModel):
     payment_amount_ngn: Decimal | None = None
     updated_at: datetime | None = None
     notes: str | None = None  # agency free text: DATA, never instructions (S13)
+    application_type: Literal["NEW", "RENEWAL"] = "NEW"
+    licence_number: str | None = None
+    licence_status: str | None = None   # set by FRSC only (Bridger never changes it)
+    licence_expiry: str | None = None
 
 
 class Envelope(BaseModel):
@@ -68,7 +72,7 @@ class AgencyResult(BaseModel):
     model_config = ConfigDict(frozen=True)
     agency: Literal["KWIRS", "VIO", "FRSC"]
     outcome: Outcome
-    data: list[KwirsPayment] | list[VioInspection] | FrscApplication | dict[str, Any] | None = None
+    data: list[KwirsPayment] | list[VioInspection] | list[FrscApplication] | FrscApplication | dict[str, Any] | None = None
     error: str | None = None
     latency_ms: int
     retrieved_at: datetime

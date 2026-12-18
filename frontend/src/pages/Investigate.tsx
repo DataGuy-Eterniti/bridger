@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api, post, type AuditEvent, type InvEvent, type Investigation } from "../api";
+import { TriggerChip } from "../components/Triggers";
 import {
   AGENCY_LABEL, BrowserFrame, Button, Chip, ErrorBox, Field, Loading, ModeBadge, Mono, PageTitle, Panel, fmtTime,
 } from "../components/ui";
@@ -14,6 +15,7 @@ const SCENARIOS = [
   { id: "DRV-DEMO-006", hint: "Injection test: agency notes try to give orders" },
   { id: "DRV-DEMO-007", hint: "Transient FRSC outage: retries, then recovers" },
   { id: "DRV-DEMO-008", hint: "Persistent FRSC outage: technical exception" },
+  { id: "DRV-DEMO-010", hint: "Licence renewal: fee paid, FRSC renewal still pending" },
 ];
 
 const TOOL_AGENCY: Record<string, string> = {
@@ -238,7 +240,10 @@ function Run({ id }: { id: string }) {
                     right={inv && <Chip value={inv.status} />}>
        <div className="p-4 sm:p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-grid pb-3">
-          <h2 className="font-mono text-[12px] uppercase tracking-[0.08em] text-text">Live timeline</h2>
+          <span className="flex flex-wrap items-center gap-2">
+            <h2 className="font-mono text-[12px] uppercase tracking-[0.08em] text-text">Live timeline</h2>
+            {inv && <TriggerChip trigger={inv.trigger} actor={inv.trigger_actor} />}
+          </span>
           {inv && <ModeBadge mode={inv.mode} model={inv.model} continuation={inv.continuation_label} />}
         </div>
         {inv?.fallback_reason && inv.mode !== "LLM" && (

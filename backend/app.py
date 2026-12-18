@@ -26,6 +26,8 @@ from backend.api.investigations import router as investigations_router
 from backend.api.officer import router as officer_router
 from backend.api.portal import router as portal_router
 from backend.api.public import router as public_router
+from backend.api.triggers import MonitorWorker
+from backend.api.triggers import router as triggers_router
 from backend.database import db
 from backend.recovery.queue import RetryWorker, recover_on_startup
 from backend.security.auth import seed_demo_accounts
@@ -64,9 +66,12 @@ async def lifespan(app_: FastAPI):
         log.warning("Requeued %d retry job(s) left RUNNING", requeued)
     worker = RetryWorker(lambda: getattr(app_.state, "sandbox_transport", None))
     worker.start()
+    monitor = MonitorWorker(app_.state)  # runs only while the Ops "Auto-monitor" toggle is on
+    monitor.start()
     try:
         yield
     finally:
+        await monitor.stop()
         await worker.stop()
 
 
@@ -82,6 +87,7 @@ app = FastAPI(title="Bridger", version="0.5.0", lifespan=lifespan)
 app.include_router(api)
 app.include_router(investigations_router)
 app.include_router(officer_router)
+app.include_router(triggers_router)  # before citizen_router: /api/citizen/reports/... must not be shadowed
 app.include_router(citizen_router)
 app.include_router(auth_router)
 app.include_router(portal_router)

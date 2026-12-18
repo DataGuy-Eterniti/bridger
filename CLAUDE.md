@@ -148,6 +148,22 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   `GET /api/cases/{id}/evidence` (fresh reads through Bridger's connectors); `GET /api/cases/{id}/audit`.
 - Status chips always carry a text label; unavailable/unknown = steel dashed. Radius tokens capped at 4 px.
 
+## Event-triggered investigations (built in M6e, participant idea 18 Dec 22:40)
+
+- `investigations.trigger` ∈ OPS_MANUAL | VIO_ROADSIDE | CITIZEN_REPORT | MONITOR | AGENCY_ACTION, plus
+  `trigger_actor` and `trigger_ref` (→ `trigger_requests`). Audit rows carry `trigger`. Metrics: `investigations_by_trigger`.
+- `backend/api/triggers.py`: VIO `POST/GET /api/portal/vio/verifications` (licence number or application id; the
+  result is data-minimised: no KW-IRS payer details, references or amounts); public
+  `POST /api/citizen/applications/{id}/reports` + `GET /api/citizen/reports/{id}` (3 per client per 10 min, hashed IP
+  only); Ops `GET/POST /api/monitor`, `POST /api/monitor/scan` + `MonitorWorker` (off by default; FRSC work queue,
+  stale > MONITOR_STALE_HOURS (24), max 3 per scan, skip open case / running investigation / cooldown).
+  A trigger joins an investigation already running for that application instead of starting a second one.
+- DRV-DEMO-010 renewal: FRSC sandbox has application_type / licence_number / licence_status / licence_expiry,
+  `GET /sim/frsc/licences/{number}`, `GET /sim/frsc/applications?stage=&payment_verification=` (work queue). FRSC's
+  OWN rule sets a renewal VALID when its payment becomes VERIFIED; Bridger never sets licence status.
+- Sandbox DBs reseed on startup when their seed file changes (seed fingerprint in `seed_meta`).
+- No fines, offences or enforcement wording anywhere (PRD non-goal).
+
 ## Deployment (participant decision, 18 Dec 13:30)
 
 - The final app runs as ONE process for free hosting (Hugging Face Spaces, Docker): a single FastAPI app on

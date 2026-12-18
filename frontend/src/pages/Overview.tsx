@@ -5,6 +5,7 @@ import {
   AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Kicker, Loading, Mono, Panel, Stat, StatGrid, TableBox, fmtTime, td, th,
 } from "../components/ui";
 import GridNet from "../components/GridNet";
+import { TriggerChip } from "../components/Triggers";
 import { useApi } from "../hooks";
 
 const AGENCY_ROLE: Record<string, string> = {
@@ -56,6 +57,72 @@ function ResetDemo({ onDone }: { onDone: () => void }) {
   );
 }
 
+interface MonitorState {
+  enabled: boolean;
+  interval_s: number;
+  stale_hours: number;
+  max_per_scan: number;
+  last_scan: null | { at: string; stalled?: number; started: { application_id: string; investigation_id: string }[];
+                      skipped: Record<string, string>; error?: string };
+}
+
+function MonitorPanel({ triggers, onScan }: { triggers: Record<string, number>; onScan: () => void }) {
+  const state = useApi<MonitorState>("/api/monitor", 10000);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>(null);
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await fn();
+      await state.reload();
+      onScan();
+    } catch (e) {
+      setErr(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const s = state.data;
+  const last = s?.last_scan;
+  return (
+    <Panel title="Investigation triggers" action={
+      s && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="eyebrow">Auto-monitor</span>
+          <button type="button" role="switch" aria-checked={s.enabled} aria-label="Auto-monitor stalled workflows"
+                  disabled={busy} onClick={() => act(() => post("/api/monitor", { enabled: !s.enabled }))}
+                  className={`relative h-6 w-11 rounded-full border transition-colors ${s.enabled ? "border-ionfill bg-ionfill" : "border-line bg-carbon"}`}>
+            <span className={`absolute top-0.5 size-[18px] rounded-full bg-surface shadow transition-all ${s.enabled ? "left-[22px]" : "left-0.5"}`} />
+          </button>
+          <span className="font-mono text-[12px] text-steel">{s.enabled ? "ON" : "OFF"}</span>
+          <Button variant="ghost" disabled={busy} onClick={() => act(() => post("/api/monitor/scan"))}>Scan now</Button>
+        </div>
+      )
+    }>
+      {err ? <div className="mb-3"><ErrorBox error={err} /></div> : null}
+      <div className="flex flex-wrap gap-2">
+        {["OPS_MANUAL", "VIO_ROADSIDE", "CITIZEN_REPORT", "MONITOR", "AGENCY_ACTION"].map((t) => (
+          <span key={t} className="inline-flex items-center gap-2 rounded-md border border-line px-2 py-1">
+            <TriggerChip trigger={t} /><Mono>{triggers[t] ?? 0}</Mono>
+          </span>
+        ))}
+      </div>
+      <p className="mt-3 text-[14px] text-steel">
+        <span className="text-text">Investigations start when people hit a problem:</span> an Ops officer, a VIO roadside
+        check, a citizen report, or the monitor (every {s?.interval_s ?? 60} s when on: FRSC records stalled for more than
+        {" "}{s?.stale_hours ?? 24} h, at most {s?.max_per_scan ?? 3} per scan, never one that already has an open case).
+      </p>
+      {last && (
+        <p className="mt-2 font-mono text-[12px] text-steel">
+          Last scan {fmtTime(last.at)}: {last.error ? last.error : `${last.stalled ?? 0} stalled, started ${last.started.map((x) => x.application_id).join(", ") || "none"}`}
+          {Object.keys(last.skipped ?? {}).length > 0 && ` · skipped ${Object.entries(last.skipped).map(([a, r]) => `${a} (${r})`).join(", ")}`}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
 export default function Overview() {
   const metrics = useApi<Metrics>("/api/metrics", 5000);
   const health = useApi<{ agencies: AgencyHealth[] }>("/api/agencies/health", 5000);
@@ -98,6 +165,8 @@ export default function Overview() {
                 sub={m.llm_cost_usd_all_time != null ? `$${m.llm_cost_usd_all_time.toFixed(4)} · budget ${m.token_budget.toLocaleString()}` : `budget ${m.token_budget.toLocaleString()}`} />
         </StatGrid>
       )}
+
+      <MonitorPanel triggers={m?.investigations_by_trigger ?? {}} onScan={refresh} />
 
       <Panel title="Agency connectors" action={<span className="eyebrow">simulated sandboxes · reached over HTTP</span>}>
         {health.error ? <ErrorBox error={health.error} onRetry={health.reload} /> : null}

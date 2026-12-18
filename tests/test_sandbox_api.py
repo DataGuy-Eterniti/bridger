@@ -51,7 +51,8 @@ async def test_vio_and_frsc_fields(http):
     frsc = (await http.get("/sim/frsc/applications/DRV-DEMO-001")).json()
     assert ENVELOPE_KEYS <= frsc.keys()
     assert set(frsc["data"]) == {"application_id", "applicant_name", "licence_class", "stage",
-                                 "payment_verification", "payment_ref", "payment_amount_ngn", "updated_at", "notes"}
+                                 "payment_verification", "payment_ref", "payment_amount_ngn", "updated_at", "notes",
+                                 "application_type", "licence_number", "licence_status", "licence_expiry"}
 
 
 async def test_not_found_responses_carry_envelope(http):
@@ -123,7 +124,7 @@ async def test_reset_reseeds_and_clears_faults(http):
     await http.patch(PATCH_URL, json=PATCH_BODY, headers={"X-Bridger-Service-Token": TOKEN})
     await http.post("/sim/admin/faults", json={"agency": "frsc", "mode": "http_503", "count": None})
     r = await http.post("/sim/admin/reset")
-    assert r.status_code == 200 and r.json()["seeded"] == {"kwirs": 9, "vio": 7, "frsc": 8}
+    assert r.status_code == 200 and r.json()["seeded"] == {"kwirs": 10, "vio": 8, "frsc": 9}
     frsc = (await http.get("/sim/frsc/applications/DRV-DEMO-001")).json()["data"]
     assert frsc["payment_verification"] == "PENDING"
 
@@ -143,3 +144,17 @@ async def test_startup_does_not_reseed_non_empty_sandbox(http):
         pass
     frsc = (await http.get("/sim/frsc/applications/DRV-DEMO-001")).json()["data"]
     assert frsc["payment_verification"] == "VERIFIED"  # state survived a restart
+
+
+async def test_startup_reseeds_when_seed_file_changed(http, sandbox):
+    """An existing sandbox DB seeded from an older seed file is refreshed on startup (new scenarios appear)."""
+    from simulations import common
+    from simulations.app import ensure_seeded
+    with common.connect("kwirs") as conn:
+        conn.execute("DELETE FROM payments WHERE application_id = 'DRV-DEMO-010'")
+        conn.execute("UPDATE seed_meta SET value = 'old-seed-version'")
+    assert (await http.get("/sim/kwirs/payments/KWIRS-PAY-0010")).status_code == 404
+    seeded = ensure_seeded()
+    assert seeded == {"kwirs": 10}  # only the changed agency is reseeded
+    assert (await http.get("/sim/kwirs/payments/KWIRS-PAY-0010")).status_code == 200
+    assert ensure_seeded() == {}  # unchanged seed files: nothing reseeded

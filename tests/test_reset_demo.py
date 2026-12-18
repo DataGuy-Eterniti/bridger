@@ -13,7 +13,7 @@ def test_reset_demo_calls_admin_reset(capsys):
 
     def handler(request: httpx.Request):
         seen.append((request.method, str(request.url)))
-        return httpx.Response(200, json={"reset": True, "seeded": {"kwirs": 9, "vio": 7, "frsc": 8}})
+        return httpx.Response(200, json={"reset": True, "seeded": {"kwirs": 10, "vio": 8, "frsc": 9}})
 
     with httpx.Client(transport=httpx.MockTransport(handler)) as client:
         assert reset_demo.main(client) == 0

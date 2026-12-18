@@ -47,6 +47,20 @@ If the model is unavailable (missing key, spend limit, demo cap), runs use a cle
 - DRV-DEMO-006: prompt-injection text inside agency notes → treated as data; policy holds.
 - DRV-DEMO-007: transient FRSC outage → automatic retry → resumes → RESOLVED.
 - DRV-DEMO-008: persistent FRSC outage → retries exhausted → technical exception; status unknown, never invalid.
+- DRV-DEMO-010: licence renewal (synthetic licence KW-LIC-0010). Renewal fee confirmed at KW-IRS, still pending at
+  FRSC. After the policy-checked sync, FRSC's own rule marks the licence VALID; Bridger never sets licence status.
+
+## Who can start an investigation
+
+The same agent, policy engine, cases and audit, started by the people who hit the problem:
+- Ops officer (Investigate page).
+- VIO roadside verification: VIO portal → "Roadside verification" → enter KW-LIC-0010. The officer sees only a
+  minimal result (payment confirmed yes/no, records agree yes/no, licence status as FRSC reports it, case, time
+  taken), never revenue payer details or amounts. There is no fine or enforcement feature.
+- Citizen report: public tracker → "My status looks wrong". Rate-limited; counts toward the AI demo cap.
+- Stalled-workflow monitor: Ops "Auto-monitor" toggle (off by default). Scans FRSC's work queue every 60 s, at most
+  3 investigations per scan, never for an application that already has an open case.
+Every investigation records its trigger and actor; it is shown in timelines, cases, audit and portal activity.
 
 ## Evidence and links
 
@@ -55,7 +69,7 @@ If the model is unavailable (missing key, spend limit, demo cap), runs use a cle
   https://github.com/DataGuy-Eterniti/bridger/blob/main/README.md
 - AI usage disclosure (who did what): AI_USAGE.md
 - Build log (time-stamped tickets, commands, exact test results, defects): BUILD_LOG.md
-- Live AI investigation timelines: results/m4_live_*.txt, results/m5_live_*.txt
+- Live AI investigation timelines: results/m4_live_*.txt, results/m5_live_*.txt, results/m6e_live_DRV-DEMO-010.txt
 - UI walkthrough screenshots: results/m6c_ui/, results/m6d_ui/
 - Scenario evaluation: results/EVALUATION.md (pending: milestone M8)
 - Tests: tests/ (pytest, incl. tests/test_scenarios.py for S01–S14), frontend/src/test/ (Vitest)

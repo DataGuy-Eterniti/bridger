@@ -1,0 +1,61 @@
+VIO roadside verification REQ-20261218-275531 for KW-LIC-0010 -> DRV-DEMO-010 (investigation INV-20261218-B9090D, joined existing: False)
+
+=== What the VIO officer sees (minimal result) ===
+  04 Checked the FRSC licence record: OK
+  07 Checked the state revenue payment: OK
+  09 Compared records across agencies: PENDING_SYNC
+  12 Policy-checked payment sync: APPLIED
+  15 Re-verified all three agencies: CONFIRMED
+  18 Recorded the outcome: RECORDED
+{
+  "renewal_payment_confirmed": true,
+  "records_agree_across_agencies": true,
+  "licence": {
+    "licence_number": "KW-LIC-0010",
+    "licence_status": "VALID",
+    "licence_expiry": "2029-12-17",
+    "source": "FRSC (fresh read)"
+  },
+  "case": {
+    "id": "CASE-20261218-153784",
+    "status": "RESOLVED"
+  },
+  "time_taken_ms": 15881
+}
+Data minimisation check (no KWIRS-PAY, payer, amount, NGN in the VIO response): PASS
+
+=== Full agent timeline (Bridger Operations view) · trigger VIO_ROADSIDE by vio@bridger.demo ===
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  3719 ms  tokens 4636/61  | Requested get_licence_application
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-010"})
+#04 TOOL_RESULT get_licence_application -> OK (781 ms)  | FRSC DRV-DEMO-010: stage PAYMENT_VERIFICATION, payment PENDING, ref KWIRS-PAY-0010
+#05 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1937 ms  tokens 4838/169  | Requested get_revenue_record, compare_identifiers
+#06 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-010"})
+#07 TOOL_RESULT get_revenue_record -> OK (0 ms)  | KW-IRS DRV-DEMO-010: KWIRS-PAY-0010 CONFIRMED NGN 10500
+#08 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-010"})
+#09 TOOL_RESULT compare_identifiers -> PENDING_SYNC (16 ms)  | Exact match check DRV-DEMO-010: PENDING_SYNC
+#10 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1922 ms  tokens 5340/241  | Requested apply_authorised_sandbox_reconciliation
+#11 TOOL_CALL   apply_authorised_sandbox_reconciliation({"application_id":"DRV-DEMO-010","justification":"KWIRS-PAY-0010 CONFIRMED at KW-IRS; exact ref, amount 10500 NGN and...)
+#12 TOOL_RESULT apply_authorised_sandbox_reconciliation -> APPLIED (141 ms)  | Policy ALLOW; FRSC DRV-DEMO-010 payment PENDING -> VERIFIED; case CASE-20261218-153784 AUTO_RESOLVING
+#13 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1484 ms  tokens 5662/60  | Requested reverify_records
+#14 TOOL_CALL   reverify_records({"application_id":"DRV-DEMO-010"})
+#15 TOOL_RESULT reverify_records -> CONFIRMED (218 ms)  | Reverified DRV-DEMO-010: payment CONFIRMED, competency CONFIRMED; resolved CASE-20261218-153784; tracked stage -> BIOMETRIC_CAPTURE — awaiting FRSC
+#16 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  3297 ms  tokens 5891/743  | Requested generate_report
+#17 TOOL_CALL   generate_report({"status":"RESOLVED","blocking_agency":"NONE","recommended_action":"No further payment action needed. FRSC should pro...)
+#18 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict RESOLVED, blocking NONE
+
+Investigation INV-20261218-B9090D  application DRV-DEMO-010
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 15812 ms   model turns 5   tool calls 6
+Tokens:   prompt 26367  completion 1274  total 27641  cost_usd 0.003274
+Verdict:
+  status             RESOLVED
+  blocking_agency    NONE
+  recommended_action No further payment action needed. FRSC should proceed with the next workflow step (Bridger tracks BIOMETRIC_CAPTURE, awaiting FRSC). Bridger does not issue licences.
+  evidence_refs      FRSC:DRV-DEMO-010, KWIRS:DRV-DEMO-010, CASE-20261218-153784
+  case_id            CASE-20261218-153784
+  summary            DRV-DEMO-010 was blocked only by a payment sync lag: KWIRS-PAY-0010 (NGN 10,500) was CONFIRMED at KW-IRS while FRSC showed PENDING. The policy engine allowed the reconciliation, FRSC payment is now VERIFIED, reverification confirms payment CONFIRMED on both sides and VIO competency CONFIRMED, and case CASE-20261218-153784 closed.
+  deterministic check VERIFIED / NONE  agrees=True
+
+FRSC record now (set by FRSC's own rule): licence_status=VALID licence_expiry=2029-12-17 payment_verification=VERIFIED

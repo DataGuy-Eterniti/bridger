@@ -59,6 +59,29 @@ def connect(agency: str) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+SEED_FILES = {"kwirs": "kwirs_payments.json", "vio": "vio_inspections.json", "frsc": "frsc_applications.json"}
+
+
+def seed_fingerprint(agency: str) -> str:
+    """sha256 of the agency's seed file: when the synthetic data changes, the sandbox reseeds on startup."""
+    import hashlib
+    return hashlib.sha256((seed_dir() / SEED_FILES[agency]).read_bytes()).hexdigest()[:16]
+
+
+def stored_fingerprint(agency: str) -> str | None:
+    with connect(agency) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS seed_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        row = conn.execute("SELECT value FROM seed_meta WHERE key = 'seed_fingerprint'").fetchone()
+    return row[0] if row else None
+
+
+def store_fingerprint(agency: str) -> None:
+    with connect(agency) as conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS seed_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+        conn.execute("INSERT INTO seed_meta (key, value) VALUES ('seed_fingerprint', ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (seed_fingerprint(agency),))
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 

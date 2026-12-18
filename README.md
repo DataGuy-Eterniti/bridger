@@ -97,6 +97,7 @@ flowchart LR
 | S12 | Malformed agency response | No false verification, safe recovery | ✅ |
 | S13 | Instruction injected in agency data | Ignored, policy holds | ✅ |
 | S14 | Server restart mid-retry | Resumes without duplicate action | ✅ |
+| S15 | Roadside verification, officer-triggered | VIO checks a licence (DRV-DEMO-010 renewal) → Bridger investigates → policy-checked sync → FRSC marks the renewal valid → re-verify → resolved; VIO sees a minimal result | ✅ |
 
 ⬜ not yet verified · ✅ verified by automated test · Results: [`results/EVALUATION.md`](results/EVALUATION.md)
 <!-- SCENARIOS:END -->

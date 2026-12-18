@@ -61,6 +61,13 @@ class FrscAdapter(BaseAdapter):
     async def get_application(self, application_id: str) -> AgencyResult:
         return await self._fetch(f"/applications/{path_segment(application_id)}", None, _one_of(FrscApplication))
 
+    async def get_by_licence(self, licence_number: str) -> AgencyResult:
+        return await self._fetch(f"/licences/{path_segment(licence_number)}", None, _one_of(FrscApplication))
+
+    async def work_queue(self, stage: str | None = None, payment_verification: str | None = None) -> AgencyResult:
+        params = {k: v for k, v in {"stage": stage, "payment_verification": payment_verification}.items() if v}
+        return await self._fetch("/applications", params or None, _list_of(FrscApplication))
+
     async def update_payment_verification(self, application_id: str, reason: str, actor: str,
                                           token: str) -> AgencyResult:
         """The ONLY write Bridger can make: PENDING -> VERIFIED. Callers must have a policy ALLOW first."""

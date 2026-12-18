@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type CitizenView } from "../api";
+import { CitizenReport } from "../components/Triggers";
 import { Button, Chip, ErrorBox, Loading, Mono, PageTitle, Panel, input } from "../components/ui";
 
 const STEPS = [
@@ -95,6 +96,7 @@ export default function Citizen() {
                 </dd>
               </div>
             </dl>
+            <div className="mt-6"><CitizenReport applicationId={view.application_id} /></div>
             <p className="mt-6 text-[12px] text-steel">
               Bridger does not issue licences or take payments. Statutory decisions stay with the licensing authorities.
             </p>

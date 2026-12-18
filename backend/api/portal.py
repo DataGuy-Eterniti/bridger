@@ -96,8 +96,8 @@ async def activity(after: int = Query(0, ge=0), limit: int = Query(100, ge=1, le
     where, args = _activity_sql(user.agency)
     with db.connect() as conn:
         rows = conn.execute(
-            "SELECT e.id, e.investigation_id, i.application_id, e.type, e.tool, e.outcome, e.summary, e.latency_ms, "
-            "e.created_at FROM investigation_events e JOIN investigations i ON i.id = e.investigation_id "
+            "SELECT e.id, e.investigation_id, i.application_id, i.trigger, e.type, e.tool, e.outcome, e.summary, "
+            "e.latency_ms, e.created_at FROM investigation_events e JOIN investigations i ON i.id = e.investigation_id "
             f"WHERE e.id > ? AND ({where}) ORDER BY e.id LIMIT ?", (after, *args, limit)).fetchall()
     return {"agency": user.agency, "events": [dict(r) for r in rows]}
 

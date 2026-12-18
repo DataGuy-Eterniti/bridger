@@ -73,10 +73,12 @@ def plan_mode(requested: str | None) -> ModePlan:
     return ModePlan(req, LLM, True, models[0], None, "")
 
 
-def start_investigation(application_id: str, requested: str | None) -> tuple[str, ModePlan]:
+def start_investigation(application_id: str, requested: str | None, *, trigger: str = "OPS_MANUAL",
+                        trigger_actor: str | None = None, trigger_ref: str | None = None) -> tuple[str, ModePlan]:
     plan = plan_mode(requested)
     inv_id = db.create_investigation(application_id, plan.requested_mode, plan.mode, plan.llm_attempted,
-                                     plan.model, plan.fallback_reason)
+                                     plan.model, plan.fallback_reason, trigger=trigger, trigger_actor=trigger_actor,
+                                     trigger_ref=trigger_ref)
     return inv_id, plan
 
 
@@ -122,8 +124,11 @@ async def run_investigation(inv_id: str, application_id: str, plan: ModePlan, *,
     rec = Recorder(inv_id, start_seq=0)
     mode = plan.mode
     ctx: ToolContext | None = None
+    inv_row = db.get_investigation(inv_id) or {}
     db.audit("system", "INVESTIGATION_STARTED", f"application:{application_id}", plan.mode,
-             investigation_id=inv_id, detail=plan.model or plan.fallback_reason)
+             investigation_id=inv_id, trigger=inv_row.get("trigger"),
+             detail=f"trigger {inv_row.get('trigger')} by {inv_row.get('trigger_actor') or 'unknown'}; "
+                    f"{plan.model or plan.fallback_reason}")
     try:
         async with httpx.AsyncClient(transport=transport, timeout=config.DEFAULT_CONNECTOR_TIMEOUT_S) as http:
             ctx = _context(inv_id, application_id, http, "agent" if plan.mode == LLM else "system")
@@ -290,7 +295,7 @@ async def reverify_after_agency_action(application_id: str, *, trigger: str, use
     way are attributed to the officer action (resolved_by="officer"), not counted as autonomous resolutions.
     """
     inv_id = db.create_investigation(application_id, "deterministic", FALLBACK, False, None,
-                                     "REVERIFY_AFTER_AGENCY_ACTION")
+                                     "REVERIFY_AFTER_AGENCY_ACTION", trigger="AGENCY_ACTION", trigger_actor=user_label)
     started = time.monotonic()
     rec = Recorder(inv_id, start_seq=0)
     rec("DECISION", outcome="REVERIFY_AFTER_AGENCY_ACTION", summary=f"{REVERIFY_LABEL}: {trigger} by {user_label}")

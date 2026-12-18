@@ -10,6 +10,7 @@ from __future__ import annotations
 import hmac
 import json
 import os
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, Header
@@ -31,7 +32,11 @@ CREATE TABLE IF NOT EXISTS applications (
     payment_ref TEXT,
     payment_amount_ngn INTEGER,
     updated_at TEXT,
-    notes TEXT
+    notes TEXT,
+    application_type TEXT NOT NULL DEFAULT 'NEW' CHECK (application_type IN ('NEW','RENEWAL')),
+    licence_number TEXT UNIQUE,
+    licence_status TEXT,               -- NOT_ISSUED | RENEWAL_PENDING | VALID (set by FRSC only)
+    licence_expiry TEXT
 );
 CREATE TABLE IF NOT EXISTS payment_verification_history (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -44,12 +49,17 @@ CREATE TABLE IF NOT EXISTS payment_verification_history (
 );
 """
 FIELDS = ("application_id", "applicant_name", "licence_class", "stage", "payment_verification",
-          "payment_ref", "payment_amount_ngn", "updated_at", "notes")
+          "payment_ref", "payment_amount_ngn", "updated_at", "notes", "application_type", "licence_number",
+          "licence_status", "licence_expiry")
 
 
 def is_empty() -> bool:
+    """True if there is nothing to serve, or the table predates the M6e renewal columns (then reseed)."""
     with connect(AGENCY) as conn:
         conn.executescript(SCHEMA)
+        columns = {r[1] for r in conn.execute("PRAGMA table_info(applications)")}
+        if "licence_status" not in columns:
+            return True
         return conn.execute("SELECT COUNT(*) FROM applications").fetchone()[0] == 0
 
 
@@ -61,7 +71,7 @@ def seed() -> int:
         )
         conn.executemany(
             f"INSERT INTO applications ({', '.join(FIELDS)}) VALUES ({', '.join('?' * len(FIELDS))})",
-            [tuple(r[f] for f in FIELDS) for r in rows],
+            [tuple(r.get(f) for f in FIELDS) for r in rows],
         )
     return len(rows)
 
@@ -72,6 +82,34 @@ def _get(application_id: str) -> dict | None:
             f"SELECT {', '.join(FIELDS)} FROM applications WHERE application_id = ?", (application_id,)
         ).fetchone()
     return dict(row) if row else None
+
+
+@router.get("/applications")
+async def list_applications(stage: str | None = None, payment_verification: str | None = None):
+    """FRSC work queue (used by Bridger's stalled-workflow monitor). Filters are exact matches."""
+    if (fault := await apply_fault(AGENCY, "queue")) is not None:
+        return fault
+    sql, args = f"SELECT {', '.join(FIELDS)} FROM applications WHERE 1=1", []
+    if stage:
+        sql, args = sql + " AND stage = ?", [*args, stage]
+    if payment_verification:
+        sql, args = sql + " AND payment_verification = ?", [*args, payment_verification]
+    with connect(AGENCY) as conn:
+        rows = [dict(r) for r in conn.execute(sql + " ORDER BY updated_at", args).fetchall()]
+    return envelope(AGENCY, "queue", rows)
+
+
+@router.get("/licences/{licence_number}")
+async def get_by_licence(licence_number: str):
+    """Look up an application by its licence number (roadside verification)."""
+    if (fault := await apply_fault(AGENCY, licence_number)) is not None:
+        return fault
+    with connect(AGENCY) as conn:
+        row = conn.execute(f"SELECT {', '.join(FIELDS)} FROM applications WHERE licence_number = ?",
+                           (licence_number,)).fetchone()
+    if row is None:
+        return not_found(AGENCY, licence_number)
+    return envelope(AGENCY, licence_number, dict(row))
 
 
 @router.get("/applications/{application_id}")
@@ -128,6 +166,16 @@ async def update_payment_verification(
             "(application_id, from_status, to_status, reason, actor, at) VALUES (?, 'PENDING', 'VERIFIED', ?, ?, ?)",
             (application_id, body.reason, body.actor, at),
         )
+        # FRSC's OWN business rule (simulated): a renewal whose payment is now verified becomes VALID with a new
+        # expiry. This is FRSC acting on its own record; Bridger's request only ever asks for payment VERIFIED.
+        if current.get("application_type") == "RENEWAL" and current.get("licence_status") == "RENEWAL_PENDING":
+            expiry = (datetime.now(timezone.utc) + timedelta(days=3 * 365)).date().isoformat()
+            conn.execute("UPDATE applications SET licence_status = 'VALID', licence_expiry = ? WHERE application_id = ?",
+                         (expiry, application_id))
+            conn.execute(
+                "INSERT INTO payment_verification_history (application_id, from_status, to_status, reason, actor, at) "
+                "VALUES (?, 'RENEWAL_PENDING', 'VALID', 'FRSC renewal rule: renewal fee verified', 'frsc-system', ?)",
+                (application_id, at))
     return envelope(AGENCY, application_id, _get(application_id))
 
 
