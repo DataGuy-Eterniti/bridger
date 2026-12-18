@@ -1,0 +1,19 @@
+# Never ship secrets, local databases, dev environments or VCS data in the image.
+.env
+.env.*
+!.env.example
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.git/
+.claude/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+data/*.db
+data/*.db-journal
+**/*.db
+docs/transcripts/
+results/*_ui/
+tests/

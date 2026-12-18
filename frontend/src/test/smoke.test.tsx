@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
-import App from "../App";
+import App, { FrameNotice } from "../App";
 
 function mockFetch(body: unknown = {}, status = 200) {
   const fn = vi.fn(async () => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
@@ -99,5 +99,21 @@ describe("App", () => {
     expect(screen.getAllByText("Demo Operations Officer").length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "Sign out" }).length).toBeGreaterThan(0);
     expect(screen.getAllByText("SIMULATED AGENCY DATA · SANDBOX").length).toBeGreaterThan(0);
+  });
+});
+
+describe("FrameNotice", () => {
+  it("is hidden in a normal window and shown when embedded (e.g. the Hugging Face Space page)", () => {
+    const { container, unmount } = render(<FrameNotice />);
+    expect(container).toBeEmptyDOMElement();
+    unmount();
+    const top = Object.getOwnPropertyDescriptor(window, "top");
+    Object.defineProperty(window, "top", { configurable: true, get: () => ({}) });
+    try {
+      render(<FrameNotice />);
+      expect(screen.getByRole("link", { name: /Open Bridger in a full window/ })).toHaveAttribute("target", "_blank");
+    } finally {
+      if (top) Object.defineProperty(window, "top", top);
+    }
   });
 });

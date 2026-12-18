@@ -154,6 +154,11 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - On startup, auto-seed the sandbox databases if they are empty.
 - Local dev may still run the frontend on 5173 with a Vite proxy to 8000.
 - Deploying/publishing still needs the participant's explicit approval in-session (hard rule 2).
+- Built in M9a: `Dockerfile` (node:22-slim build → python:3.12-slim, user uid 1000, PORT 7860, data in
+  /tmp/bridger-data, BRIDGER_PUBLIC_DEMO=true, DEMO_MAX_LLM_INVESTIGATIONS=25, SANDBOX_URL derived from PORT),
+  `.dockerignore`, `deploy/huggingface/README.md` (Spaces front matter), `scripts/deploy_hf.ps1` (participant runs it;
+  `-DryRun` is the only mode Claude Code may run), `docs/DEPLOYMENT.md`. Use the direct `*.hf.space` URL: session
+  cookies are not sent inside the huggingface.co iframe (the app shows a "full window" link there).
 
 ## Submission rules (participant decision, 18 Dec 13:30)
 

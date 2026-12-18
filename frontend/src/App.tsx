@@ -86,6 +86,28 @@ function Footer() {
   );
 }
 
+function inFrame(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true; // cross-origin parent: we are framed
+  }
+}
+
+/** Hugging Face shows Spaces inside an iframe on huggingface.co. Session cookies (SameSite=Lax) are not sent from
+ *  a cross-site frame, so sign-in only works in a full window on the *.hf.space URL. */
+export function FrameNotice() {
+  if (!inFrame()) return null;
+  return (
+    <div role="note" className="flex flex-wrap items-center justify-between gap-3 border-b border-grid bg-carbon px-4 py-2 text-[13px] text-steel sm:px-6">
+      <span>Signing in needs a full window: this page is embedded in another site.</span>
+      <a href={window.location.href} target="_blank" rel="noreferrer" className="font-mono text-[12px] text-ion hover:underline">
+        Open Bridger in a full window ↗
+      </a>
+    </div>
+  );
+}
+
 function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
   const isLanding = location.pathname === "/";
@@ -95,6 +117,7 @@ function Shell({ children }: { children: ReactNode }) {
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-ion focus:px-3 focus:py-2 focus:text-void">
           Skip to content
         </a>
+        <FrameNotice />
         <Nav />
         {!isLanding && <WorkspaceBar />}
         <main id="main" className={`flex-1 ${isLanding ? "" : "border-b border-grid px-4 py-8 sm:px-6 lg:px-10"}`}>{children}</main>

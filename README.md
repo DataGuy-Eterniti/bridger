@@ -149,6 +149,14 @@ python -m pytest -m live -q      # optional: one real OpenRouter investigation (
 cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
 cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
+
+# Docker (same single process as the public demo; http://localhost:7860/)
+docker build -t bridger:local .
+docker run --rm -p 7860:7860 bridger:local            # no key: labelled deterministic fallback
+
+# deploy to Hugging Face Spaces (run by the author; see docs/DEPLOYMENT.md)
+.\scripts\deploy_hf.ps1 -Space "<hf-user>/bridger" -DryRun
+.\scripts\deploy_hf.ps1 -Space "<hf-user>/bridger"
 ```
 _The sandbox seeds itself on first start. More commands are added as each milestone is verified._
 <!-- COMMANDS:END -->
