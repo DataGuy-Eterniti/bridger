@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { ApiError, api, post, type Agency, type User } from "./api";
+import { ApiError, SESSION_EXPIRED_EVENT, api, post, type Agency, type User } from "./api";
 
 interface AuthState {
   user: User | null;
@@ -31,6 +31,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // A 401 on any signed-in request means the server no longer knows this session: stop acting signed in.
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
+  }, []);
 
   const login = async (email: string, password: string) => {
     const r = await post<{ user: User }>("/api/auth/login", { email, password });

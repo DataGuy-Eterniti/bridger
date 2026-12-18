@@ -24,7 +24,7 @@ export default function Cases() {
       </PageTitle>
       {error ? <ErrorBox error={error} onRetry={reload} /> : null}
       {loading && !data ? <Loading label="Loading cases" /> : null}
-      {data && data.cases.length === 0 && <Empty>No cases{status ? ` with status ${status}` : ""}.</Empty>}
+      {data && data.cases.length === 0 && <Empty>{status ? `No ${status.toLowerCase().replace("_", " ")} cases right now.` : "No cases yet: start an investigation and they will appear here."}</Empty>}
       {data && data.cases.length > 0 && (
         <TableBox>
           <thead>

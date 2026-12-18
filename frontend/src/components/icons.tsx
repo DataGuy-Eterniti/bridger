@@ -26,6 +26,8 @@ export const Icon = {
   Citizen: () => <Svg><circle cx="12" cy="8" r="3.5" /><path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5" /></Svg>,
   Chevron: () => <Svg width="16" height="16"><path d="m6 9 6 6 6-6" /></Svg>,
   Arrow: () => <Svg width="16" height="16"><path d="M5 12h14M13 6l6 6-6 6" /></Svg>,
+  Sun: () => <Svg><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></Svg>,
+  Moon: () => <Svg><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" /></Svg>,
   Menu: () => <Svg><path d="M4 7h16M4 12h16M4 17h16" /></Svg>,
   Close: () => <Svg><path d="M6 6l12 12M18 6 6 18" /></Svg>,
 };

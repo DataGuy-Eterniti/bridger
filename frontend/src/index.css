@@ -1,61 +1,137 @@
 @import "tailwindcss";
 
-/* Bridger design system (M6c). Brand tokens from CLAUDE.md: void page, ion is the ONLY accent,
-   status colours only for status (always with a text label). Framing grid in hairline #1A1C20. */
-@theme {
-  --color-void: #000000;
-  --color-carbon: #0c0d10;
-  --color-grid: #1a1c20;
-  --color-line: #24272d;
-  --color-text: #f5f5f7;
-  --color-steel: #8a8f98;
-  --color-ion: #00c2ff;
-  --color-ok: #2bd47d;
-  --color-warn: #ffb020;
-  --color-err: #ff4d4f;
-
-  --font-sans: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
-
-  --radius-xs: 2px;
-  --radius-sm: 3px;
-  --radius-md: 4px;
-  --radius-lg: 6px;   /* buttons */
-  --radius-xl: 6px;
-  --radius-2xl: 6px;
+/* Bridger design system (M6c grid language, M6d friendlier themes).
+   Tokens are CSS variables so the whole UI switches theme by changing <html data-theme>.
+   Token roles (names kept from earlier milestones so pages need no edits):
+     void = page, surface = cards/cells, carbon = subtle fills (table heads, hovers, inputs),
+     grid = framing hairlines, line = borders, text, steel = secondary text,
+     ion = accent for text/links/focus/borders, ionfill = button fill, onion = text on ionfill,
+     ok / warn / err (+ -bg) = status (always with a text label), muted = unavailable/unknown (dashed).
+   Contrast of every text/background pair is checked by src/test/contrast.test.ts (WCAG AA). */
+@theme inline {
+  --color-void: var(--page);
+  --color-surface: var(--surface);
+  --color-carbon: var(--subtle);
+  --color-grid: var(--grid);
+  --color-line: var(--lines);
+  --color-text: var(--text);
+  --color-steel: var(--secondary);
+  --color-ion: var(--ion);
+  --color-ionfill: var(--ion-fill);
+  --color-onion: var(--on-ion);
+  --color-ok: var(--ok);
+  --color-okbg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warnbg: var(--warn-bg);
+  --color-err: var(--err);
+  --color-errbg: var(--err-bg);
+  --color-muted: var(--muted);
 }
 
-html, body, #root { background: var(--color-void); color: var(--color-text); min-height: 100%; }
-body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; font-feature-settings: "ss01", "cv11"; }
+@theme {
+  --font-sans: "Geist", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+  --radius-xs: 3px;
+  --radius-sm: 4px;
+  --radius-md: 6px;   /* chips, badges, inputs */
+  --radius-lg: 8px;   /* cards, buttons */
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+}
+
+/* LIGHT (default) */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --page: #f7f8fa;
+  --surface: #ffffff;
+  --subtle: #eef1f5;
+  --lines: #e2e6ec;
+  --grid: #e6eaf0;
+  --text: #0b1220;
+  --secondary: #5b6472;
+  --ion: #0369a1;
+  --ion-fill: #00c2ff;
+  --on-ion: #0b1220;
+  --ok: #15803d;
+  --ok-bg: #dcfce7;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --err: #b91c1c;
+  --err-bg: #fee2e2;
+  --muted: #64748b;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --cross: rgb(3 105 161 / 0.55);
+  --pulse: #00c2ff;
+}
+
+/* DARK (softened, not pure black) */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0d12;
+  --surface: #12151c;
+  --subtle: #181c25;
+  --lines: #262b35;
+  --grid: #1c212a;
+  --text: #f1f3f6;
+  --secondary: #9aa3af;
+  --ion: #00c2ff;
+  --ion-fill: #00c2ff;
+  --on-ion: #0b1220;
+  --ok: #2bd47d;
+  --ok-bg: #0f2a1e;
+  --warn: #ffb020;
+  --warn-bg: #2a2110;
+  --err: #ff6b6d;
+  --err-bg: #2c1418;
+  --muted: #9aa3af;
+  --shadow-card: none;
+  --cross: rgb(0 194 255 / 0.6);
+  --pulse: #00c2ff;
+}
+
+html, body, #root { background: var(--page); color: var(--text); min-height: 100%; }
+body { font-family: var(--font-sans); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
-:focus-visible { outline: 2px solid var(--color-ion); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--ion); outline-offset: 2px; border-radius: 4px; }
 
-/* Mono kickers and labels */
-.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-steel); }
-.label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-steel); }
-/* Back-compat names used by existing pages */
-.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-steel); font-weight: 400; }
+.kicker { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--secondary); }
+.label { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--secondary); }
+.eyebrow { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--secondary); font-weight: 400; }
 .heading { letter-spacing: -0.01em; font-weight: 600; }
 
+.card { background: var(--surface); box-shadow: var(--shadow-card); }
+
 /* Bordered cells: a 1px grid drawn by the gap over a hairline background. */
-.cells { display: grid; gap: 1px; background: var(--color-grid); }
-.cells > * { background: var(--color-void); }
+.cells { display: grid; gap: 1px; background: var(--grid); }
+.cells > * { background: var(--surface); }
 
 /* Crosshair marks where section lines meet the column edges. */
-.crosshair { position: absolute; width: 11px; height: 11px; pointer-events: none; color: rgb(0 194 255 / 0.6); }
+.crosshair { position: absolute; width: 11px; height: 11px; pointer-events: none; color: var(--cross); z-index: 1; }
 .crosshair::before, .crosshair::after { content: ""; position: absolute; background: currentColor; }
 .crosshair::before { left: 5px; top: 0; width: 1px; height: 11px; }
 .crosshair::after { top: 5px; left: 0; height: 1px; width: 11px; }
 
-/* Orbit diagram: slow rotation, labels counter-rotate to stay upright. */
+/* Grid-net background (original): mask fades it out from the centre. */
+.grid-net { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 60% 65% at 50% 45%, #000 30%, transparent 78%);
+          mask-image: radial-gradient(ellipse 60% 65% at 50% 45%, #000 30%, transparent 78%); }
+.grid-net.faint { opacity: 0.7;
+  -webkit-mask-image: radial-gradient(ellipse 55% 90% at 20% 40%, #000 15%, transparent 75%);
+          mask-image: radial-gradient(ellipse 55% 90% at 20% 40%, #000 15%, transparent 75%); }
+
 @media (prefers-reduced-motion: no-preference) {
   .orbit-spin { animation: orbit 60s linear infinite; transform-origin: 50% 50%; transform-box: view-box; }
   .orbit-counter { animation: orbit-rev 60s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; }
   .pulse { animation: pulse 1.4s ease-in-out infinite; }
   .blink { animation: pulse 2.4s ease-in-out infinite; }
+  .travel-x { animation: travel-x var(--dur, 14s) linear infinite; }
+  .travel-y { animation: travel-y var(--dur, 12s) linear infinite; }
 }
+.travel-x, .travel-y { opacity: 0; }  /* only visible while animating (hidden under reduced motion) */
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes orbit-rev { to { transform: rotate(-360deg); } }
 @keyframes pulse { 50% { opacity: 0.35; } }
+@keyframes travel-x { from { transform: translateX(-10%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateX(110%); opacity: 0; } }
+@keyframes travel-y { from { transform: translateY(-10%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateY(110%); opacity: 0; } }

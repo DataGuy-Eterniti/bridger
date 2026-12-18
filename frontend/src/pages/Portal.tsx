@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, post, type Agency, type Authorisation, type Case, type PortalCase, type PortalEvent, type PortalSummary } from "../api";
+import { ApiError, api, post, type Agency, type Authorisation, type Case, type PortalCase, type PortalEvent, type PortalSummary } from "../api";
 import { AGENCY_TITLE } from "../auth";
 import {
   AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Loading, Mono, PageTitle, Panel, Stat, StatGrid, TableBox, fmtTime, input, td, th,
@@ -28,10 +28,13 @@ function ActivityFeed() {
           setEvents((prev) => [...r.events.slice().reverse(), ...prev].slice(0, 200));
         }
         setError(null);
+        if (!stopped) setTimeout(tick, 1000);
       } catch (e) {
-        if (!stopped) setError(e);
+        if (stopped) return;
+        setError(e);
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return; // session gone: stop polling
+        setTimeout(tick, 5000); // back off on other errors
       }
-      if (!stopped) setTimeout(tick, 1000);
     };
     void tick();
     return () => {

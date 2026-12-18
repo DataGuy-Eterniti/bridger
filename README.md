@@ -101,6 +101,37 @@ flowchart LR
 ⬜ not yet verified · ✅ verified by automated test · Results: [`results/EVALUATION.md`](results/EVALUATION.md)
 <!-- SCENARIOS:END -->
 
+## ◼ Hackathon requirements checklist
+
+<!-- Participant-approved section (M6d). Status reflects what exists in this repository; nothing pending is claimed. -->
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Working prototype | ✅ done: runs locally and in Docker | [Quick start](#-quick-start) · [`Dockerfile`](Dockerfile) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`results/m6c_ui/`](results/m6c_ui) |
+| Built with an AI agent | ✅ done: Claude Code implemented it from the participant's milestone tickets | [`AI_USAGE.md`](AI_USAGE.md) · [`CLAUDE.md`](CLAUDE.md) (standing rules given to the agent) |
+| Evidence of how the participant directed, tested and checked the agent | ✅ build log; ⏳ chat transcripts pending export | [`BUILD_LOG.md`](BUILD_LOG.md) (ticket by ticket: commands, exact test results, defects found and fixed) · [`docs/transcripts/`](docs/transcripts) (pending) |
+| Sample data only | ✅ done: synthetic records, simulated agencies | [`data/synthetic/`](data/synthetic) · [`CLAUDE.md`](CLAUDE.md) hard rule 4 |
+| What it does | ✅ done | [What Bridger does](#-what-bridger-does) · [`frontend/public/llms.txt`](frontend/public/llms.txt) |
+| How to run it | ✅ done | [Quick start](#-quick-start) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| AI agents and tools used | ✅ done | [AI agents and tools used](#-ai-agents-and-tools-used) · [`AI_USAGE.md`](AI_USAGE.md) |
+| Open-source code used | ✅ done | [Open-source used](#-open-source-used) · [`requirements.txt`](requirements.txt) · [`frontend/package.json`](frontend/package.json) |
+| Public GitHub repository | ⏳ pending: the participant pushes | https://github.com/DataGuy-Eterniti/bridger |
+| Public demo link | ⏳ pending: the participant deploys | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| Demo video (≤ 2 min) | ⏳ pending | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Slides (≤ 5, PDF) | ⏳ pending | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Title ≤ 80 characters | ✅ 52 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
+| Description ≤ 600 characters | ✅ 499 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
+
+## ◼ Judging criteria → evidence
+
+| Criterion | Weight | Where to look |
+|---|---:|---|
+| Real-world impact | 25% | [The problem](#-the-problem) (cited sources and limits) · [`docs/PRD.md`](docs/PRD.md) · citizen tracker and agency portals ([`results/m6c_ui/`](results/m6c_ui)) |
+| Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) |
+| Innovation | 20% | LLM tool-calling agent ([`backend/agents/`](backend/agents)) guarded by a deterministic policy engine ([`backend/security/policy.py`](backend/security/policy.py)) · automatic recovery ([`backend/recovery/queue.py`](backend/recovery/queue.py)) · scenario tests S01–S14 ([`tests/test_scenarios.py`](tests/test_scenarios.py)) · [`results/m5_live_DRV-DEMO-007.txt`](results/m5_live_DRV-DEMO-007.txt) (outage → retry → resolved) |
+| Feasibility | 15% | Independent agency APIs with separate databases ([`simulations/`](simulations)) reached only over HTTP ([`backend/connectors/`](backend/connectors)) · one-container deployment ([`Dockerfile`](Dockerfile), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) · test suites ([`tests/`](tests), [`frontend/src/test/`](frontend/src/test)) |
+| Presentation | 15% | UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui)) · demo video and slides (pending) |
+
 ## ◼ Tech stack
 
 <p align="left">

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import type { Agency } from "./api";
 import { AGENCY_TITLE, AuthProvider, PORTAL_PATH, useAuth } from "./auth";
+import { ThemeProvider, eventLogo, logoFor, useTheme } from "./theme";
 import Nav from "./components/Nav";
 import { Kicker, Loading, SandboxBadge } from "./components/ui";
 import Audit from "./pages/Audit";
@@ -59,13 +60,14 @@ function WorkspaceBar() {
 }
 
 function Footer() {
+  const { theme } = useTheme();
   return (
     <footer className="relative">
       <span aria-hidden className="crosshair -left-[6px] -top-[6px]" />
       <span aria-hidden className="crosshair -right-[6px] -top-[6px]" />
       <div className="cells grid-cols-1 md:grid-cols-[1.3fr_1fr]">
         <div className="p-6 sm:p-8">
-          <img src="/brand/primary-horizontal-reversed.svg" alt="Bridger" className="h-7 w-auto" />
+          <img src={logoFor(theme)} alt="Bridger" className="h-7 w-auto" />
           <p className="mt-4 max-w-md text-[14px] text-steel">
             <span className="text-text">Connecting government systems without replacing them.</span> Prototype built for the
             Kwara AI Summit 2.0 hackathon. Every agency integration is simulated with synthetic records; no real government
@@ -76,8 +78,8 @@ function Footer() {
         <div className="p-6 sm:p-8">
           <p className="label">Acknowledgements</p>
           <div className="mt-4 flex flex-wrap items-center gap-6">
-            <img src="/event/kwara-ai-summit-dark.png" alt="Kwara AI Summit 2.0" className="h-10 w-auto" />
-            <img src="/event/iih-dark.png" alt="Ilorin Innovation Hub" className="h-10 w-auto" />
+            <img src={eventLogo("kwara-ai-summit", theme)} alt="Kwara AI Summit 2.0" className="h-10 w-auto" />
+            <img src={eventLogo("iih", theme)} alt="Ilorin Innovation Hub" className="h-10 w-auto" />
           </div>
           <p className="mt-4 text-[12px] text-steel">Event logos credit the hackathon only. Built by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti).</p>
         </div>
@@ -114,7 +116,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen overflow-x-clip bg-void">
       <div className="relative mx-auto flex min-h-screen max-w-[1200px] flex-col border-x border-grid">
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-ion focus:px-3 focus:py-2 focus:text-void">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:bg-ionfill focus:px-3 focus:py-2 focus:text-onion">
           Skip to content
         </a>
         <FrameNotice />
@@ -141,6 +143,7 @@ const ops = (el: ReactNode) => <RequireWorkspace agency="BRIDGER_OPS">{el}</Requ
 
 export default function App() {
   return (
+    <ThemeProvider>
     <AuthProvider>
       <BrowserRouter>
         <Shell>
@@ -164,5 +167,6 @@ export default function App() {
         </Shell>
       </BrowserRouter>
     </AuthProvider>
+    </ThemeProvider>
   );
 }

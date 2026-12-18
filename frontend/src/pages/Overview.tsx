@@ -4,6 +4,7 @@ import { ApiError, post, type AgencyHealth, type Case, type Metrics } from "../a
 import {
   AGENCY_LABEL, Button, Chip, Empty, ErrorBox, Kicker, Loading, Mono, Panel, Stat, StatGrid, TableBox, fmtTime, td, th,
 } from "../components/ui";
+import GridNet from "../components/GridNet";
 import { useApi } from "../hooks";
 
 const AGENCY_ROLE: Record<string, string> = {
@@ -68,8 +69,9 @@ export default function Overview() {
 
   return (
     <div className="space-y-6">
-      <section className="flex flex-wrap items-end justify-between gap-6">
-        <div>
+      <section className="relative -mx-4 -mt-8 flex flex-wrap items-end justify-between gap-6 px-4 pb-2 pt-8 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+        <GridNet id="ops-header" faint />
+        <div className="relative">
           <Kicker index="OPS">Operations overview</Kicker>
           <h1 className="mt-3 text-3xl font-semibold tracking-tight text-text sm:text-[44px] sm:leading-[1.05]">Licence workflow coordination</h1>
           <p className="mt-3 max-w-2xl text-[15px] text-steel">
@@ -78,7 +80,7 @@ export default function Overview() {
             counted from the live database.
           </p>
         </div>
-        <ResetDemo onDone={refresh} />
+        <div className="relative"><ResetDemo onDone={refresh} /></div>
       </section>
 
       {metrics.error ? <ErrorBox error={metrics.error} onRetry={metrics.reload} /> : null}
@@ -123,7 +125,7 @@ export default function Overview() {
         {cases.error ? <ErrorBox error={cases.error} onRetry={cases.reload} /> : null}
         {cases.loading && !cases.data ? <Loading label="Loading cases" /> : null}
         {cases.data && cases.data.cases.length === 0 && (
-          <Empty>No cases yet. Start an investigation to see Bridger open, resolve or escalate cases.</Empty>
+          <Empty>No cases yet: start an investigation and Bridger will open, resolve or escalate cases here.</Empty>
         )}
         {cases.data && cases.data.cases.length > 0 && (
           <TableBox>

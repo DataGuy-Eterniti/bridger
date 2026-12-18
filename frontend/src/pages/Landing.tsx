@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import GridNet from "../components/GridNet";
 import { Icon } from "../components/icons";
 import Orbit from "../components/Orbit";
 import {
@@ -160,7 +161,9 @@ export default function Landing() {
   return (
     <>
       {/* Hero */}
-      <Section crosshair={false} className="px-4 pb-16 pt-14 text-center sm:px-8 sm:pt-20">
+      <Section crosshair={false} className="overflow-hidden px-4 pb-16 pt-14 text-center sm:px-8 sm:pt-20">
+        <GridNet id="hero" />
+        <div className="relative z-10">
         <div className="flex justify-center"><Pill>Kwara AI Summit 2.0 · Govern track</Pill></div>
         <h1 className="mx-auto mt-8 max-w-4xl text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] text-text sm:text-[56px] lg:text-[72px]">
           Agentic coordination for government <span className="text-ion">systems</span>
@@ -191,6 +194,7 @@ export default function Landing() {
             </ol>
           </BrowserFrame>
           <p className="mt-3 text-center text-[12px] text-steel">Illustration of the golden path. The live timeline runs in the Operations workspace.</p>
+        </div>
         </div>
       </Section>
 
@@ -285,7 +289,7 @@ export default function Landing() {
 
       {/* 06 FAQ */}
       <Section id="faq">
-        <SectionHead index={6} kicker="FAQ" title="Questions judges ask" />
+        <SectionHead index={6} kicker="FAQ" title="Frequently asked questions" />
         <Faq />
       </Section>
     </>

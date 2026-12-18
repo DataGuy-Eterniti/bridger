@@ -6,14 +6,15 @@
 // public citizen tracker -> phone-width checks.
 //
 // Usage (PowerShell, app running):  cd frontend; npm run ui-check
-//   env BRIDGER_URL, UI_MODE=llm|deterministic, UI_OUT=m6c_ui
+//   env BRIDGER_URL, UI_MODE=llm|deterministic, UI_THEME=light|dark, UI_OUT (default m6d_ui/<theme>)
 
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const BASE = process.env.BRIDGER_URL ?? "http://127.0.0.1:8000";
 const MODE = process.env.UI_MODE ?? "llm";
-const OUT = new URL(`../../results/${process.env.UI_OUT ?? "m6c_ui"}/`, import.meta.url);
+const THEME = process.env.UI_THEME ?? "light";
+const OUT = new URL(`../../results/${process.env.UI_OUT ?? `m6d_ui/${THEME}`}/`, import.meta.url);
 mkdirSync(OUT, { recursive: true });
 const shot = async (page, name, fullPage = true) => {
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -57,6 +58,7 @@ const browser = await chromium.launch({ channel: "msedge", headless: true });
 const consoleErrors = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript((t) => { try { localStorage.setItem("bridger.theme", t); } catch {} }, THEME);
   const page = await ctx.newPage();
   page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
   page.on("pageerror", (e) => consoleErrors.push(String(e)));
@@ -65,7 +67,13 @@ try {
   await page.goto(BASE + "/");
   await page.getByRole("heading", { level: 1 }).waitFor();
   await page.getByText("Blocked requests").waitFor();
-  log("Landing h1:", await page.getByRole("heading", { level: 1 }).innerText());
+  log("Theme:", await page.evaluate(() => document.documentElement.dataset.theme), "| logo:",
+      await page.getByRole("banner").getByAltText("Bridger").getAttribute("src"),
+      "| toggle:", await page.getByRole("button", { name: /Switch to (dark|light) theme/ }).first().getAttribute("aria-label"));
+  log("Landing h1:", await page.getByRole("heading", { level: 1 }).innerText(), "| h1 count:",
+      await page.getByRole("heading", { level: 1 }).count(), "| FAQ h2:",
+      await page.getByRole("heading", { level: 2, name: "Frequently asked questions" }).count());
+  log("Grid-net layers on landing:", await page.locator(".grid-net").count());
   log("Landing kickers:", (await page.locator("main p.kicker").allInnerTexts()).map((k) => squash(k, 40)).join(" | "));
   log("Orbit:", await page.getByRole("img", { name: /Bridger coordinating/ }).getAttribute("aria-label"));
   log("Landing sandbox badges:", await page.getByText("SIMULATED AGENCY DATA · SANDBOX").count(), "| footer event logos:",
@@ -127,6 +135,7 @@ try {
 
   // 5. Phone width
   const phone = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await phone.addInitScript((t) => { try { localStorage.setItem("bridger.theme", t); } catch {} }, THEME);
   const p2 = await phone.newPage();
   await p2.goto(BASE + "/");
   await p2.getByText("Blocked requests").waitFor();

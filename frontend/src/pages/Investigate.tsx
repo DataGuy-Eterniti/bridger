@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { api, post, type AuditEvent, type InvEvent, type Investigation } from "../api";
+import { ApiError, api, post, type AuditEvent, type InvEvent, type Investigation } from "../api";
 import {
   AGENCY_LABEL, BrowserFrame, Button, Chip, ErrorBox, Field, Loading, ModeBadge, Mono, PageTitle, Panel, fmtTime,
 } from "../components/ui";
@@ -153,7 +153,7 @@ function Launcher() {
             <label key={s.id}
                    className={`flex cursor-pointer gap-3 border p-3 rounded-md ${app === s.id ? "border-ion bg-ion/5" : "border-grid hover:border-line"}`}>
               <input type="radio" name="application" value={s.id} checked={app === s.id} onChange={() => setApp(s.id)}
-                     className="mt-1 accent-[#00C2FF]" />
+                     className="mt-1 accent-ion" />
               <span>
                 <Mono className="text-text">{s.id}</Mono>
                 <span className="block text-[13px] text-steel">{s.hint}</span>
@@ -166,7 +166,7 @@ function Launcher() {
         <div role="group" aria-label="Mode" className="flex overflow-hidden border border-line rounded-lg">
           {([["llm", "AI agent"], ["deterministic", "Deterministic"]] as const).map(([value, label]) => (
             <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}
-                    className={`px-4 py-2 text-[14px] font-medium ${mode === value ? "bg-ion text-void" : "text-steel hover:text-text"}`}>
+                    className={`px-4 py-2 text-[14px] font-medium ${mode === value ? "bg-ionfill text-onion" : "bg-surface text-steel hover:text-text"}`}>
               {label}
             </button>
           ))}
@@ -213,7 +213,11 @@ function Run({ id }: { id: string }) {
           return;
         }
       } catch (e) {
-        if (!stopped) setError(e);
+        if (stopped) return;
+        setError(e);
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) return; // session gone: stop polling
+        setTimeout(tick, 3000); // back off on other errors
+        return;
       }
       if (!stopped) setTimeout(tick, 700);
     };

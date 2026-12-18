@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError } from "../api";
+import GridNet from "./GridNet";
 
 // ------------------------------------------------------------------ status chips
 // Status colours are reserved for status and ALWAYS paired with a text label.
@@ -24,12 +25,12 @@ export function toneOf(value: string | null | undefined): Tone {
   return "neutral";
 }
 
-const TONE_CLASS: Record<Tone, string> = {
-  ok: "text-ok border-ok/50 bg-ok/5",
-  warn: "text-warn border-warn/50 bg-warn/5",
-  err: "text-err border-err/50 bg-err/5",
-  unknown: "text-steel border-steel border-dashed",
-  neutral: "text-steel border-line",
+export const TONE_CLASS: Record<Tone, string> = {
+  ok: "text-ok border-ok/40 bg-okbg",
+  warn: "text-warn border-warn/40 bg-warnbg",
+  err: "text-err border-err/40 bg-errbg",
+  unknown: "text-muted border-muted border-dashed bg-surface",
+  neutral: "text-steel border-line bg-surface",
 };
 
 export function Chip({ value, label }: { value: string | null | undefined; label?: string }) {
@@ -59,7 +60,7 @@ export function SandboxBadge() {
 export function Pill({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-2 rounded-full border border-line bg-carbon px-3 py-1 font-mono text-[12px] text-steel">
-      <span aria-hidden className="size-1.5 rounded-full bg-ion" />
+      <span aria-hidden className="size-1.5 rounded-full bg-ionfill" />
       {children}
     </span>
   );
@@ -69,7 +70,7 @@ export function ModeBadge({ mode, model, continuation }: { mode: string; model: 
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {mode === "LLM" ? (
-        <span className="border border-ion bg-ion px-2 py-0.5 font-mono text-[12px] font-medium text-void rounded-md">
+        <span className="border border-ionfill bg-ionfill px-2 py-0.5 font-mono text-[12px] font-medium text-onion rounded-md">
           AI · {model ?? "model"}
         </span>
       ) : (
@@ -129,17 +130,17 @@ export function TwoTone({ lead, children, className = "" }: { lead: ReactNode; c
 /** Browser-chrome frame used for live panels. */
 export function BrowserFrame({ url, right, children }: { url: string; right?: ReactNode; children: ReactNode }) {
   return (
-    <div className="overflow-hidden border border-line bg-carbon rounded-lg">
+    <div className="card overflow-hidden border border-line bg-carbon rounded-lg">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2">
         <span aria-hidden className="flex gap-1.5">
           <span className="size-2.5 rounded-full border border-line bg-void" />
           <span className="size-2.5 rounded-full border border-line bg-void" />
           <span className="size-2.5 rounded-full border border-line bg-void" />
         </span>
-        <span className="min-w-0 flex-1 truncate rounded-md border border-grid bg-void px-3 py-1 font-mono text-[12px] text-steel">{url}</span>
+        <span className="min-w-0 flex-1 truncate rounded-md border border-line bg-surface px-3 py-1 font-mono text-[12px] text-steel">{url}</span>
         {right}
       </div>
-      <div className="bg-void">{children}</div>
+      <div className="bg-surface">{children}</div>
     </div>
   );
 }
@@ -148,33 +149,34 @@ export function BrowserFrame({ url, right, children }: { url: string; right?: Re
 
 export function Panel({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`border border-grid bg-void ${className}`}>
+    <section className={`card border border-line rounded-lg ${className}`}>
       {(title || action) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-grid px-4 py-3 sm:px-5">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-6">
           {title && <h2 className="font-mono text-[12px] uppercase tracking-[0.08em] text-text">{title}</h2>}
           {action}
         </header>
       )}
-      <div className="p-4 sm:p-5">{children}</div>
+      <div className="p-4 sm:p-6">{children}</div>
     </section>
   );
 }
 
 export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <div className="relative -mx-4 -mt-8 mb-6 flex flex-wrap items-end justify-between gap-4 px-4 pb-2 pt-8 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
+      <GridNet id={`hdr-${title.replace(/\W+/g, "-")}`} faint />
+      <div className="relative">
         <Kicker>{eyebrow}</Kicker>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight text-text sm:text-[40px] sm:leading-[1.1]">{title}</h1>
       </div>
-      {children}
+      {children && <div className="relative">{children}</div>}
     </div>
   );
 }
 
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="bg-void p-5">
+    <div className="bg-surface p-5 sm:p-6">
       <p className="label">{label}</p>
       <p className="mt-3 text-[40px] font-light leading-none tracking-tight tabular-nums text-text">{value}</p>
       {sub && <p className="mt-2 font-mono text-[12px] text-steel">{sub}</p>}
@@ -184,7 +186,7 @@ export function Stat({ label, value, sub }: { label: string; value: ReactNode; s
 
 /** Wrap Stat tiles: a hairline grid of cells. */
 export function StatGrid({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`cells border border-grid ${className}`}>{children}</div>;
+  return <div className={`cells card overflow-hidden border border-line rounded-lg ${className}`}>{children}</div>;
 }
 
 export function Mono({ children, className = "" }: { children: ReactNode; className?: string }) {
@@ -211,7 +213,7 @@ export function Loading({ label = "Loading" }: { label?: string }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="border border-dashed border-line px-4 py-6 text-center text-steel rounded-md">{children}</p>;
+  return <p className="border border-dashed border-line bg-carbon px-4 py-8 text-center text-[15px] text-steel rounded-lg">{children}</p>;
 }
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
@@ -226,7 +228,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
         ? `Could not reach Bridger: ${error.message}`
         : "Something went wrong.";
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-err/50 bg-err/5 px-4 py-3 text-err rounded-md">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border border-err/40 bg-errbg px-4 py-3 text-err rounded-lg">
       <span>
         <span className="font-semibold">Error · </span>
         {msg}
@@ -239,9 +241,9 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
 // ------------------------------------------------------------------ controls
 
 export const BUTTON = {
-  primary: "bg-ion text-void border-ion hover:bg-ion/85",
-  ghost: "bg-carbon text-text border-line hover:border-steel",
-  danger: "bg-transparent text-err border-err/60 hover:bg-err/10",
+  primary: "bg-ionfill text-onion border-ionfill hover:brightness-95 shadow-sm",
+  ghost: "bg-surface text-text border-line hover:border-steel hover:bg-carbon",
+  danger: "bg-surface text-err border-err/50 hover:bg-errbg",
 };
 export const buttonBase =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap border px-4 py-2 text-[14px] font-medium rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-40";
@@ -261,14 +263,14 @@ export function Button({
 
 export function TableBox({ children }: { children: ReactNode }) {
   return (
-    <div className="overflow-x-auto border border-grid" tabIndex={0} role="region" aria-label="Scrollable table">
+    <div className="card overflow-x-auto border border-line rounded-lg" tabIndex={0} role="region" aria-label="Scrollable table">
       <table className="w-full min-w-[640px] border-collapse text-left text-[14px]">{children}</table>
     </div>
   );
 }
 
-export const th = "border-b border-grid bg-carbon px-3 py-2.5 label font-normal";
-export const td = "border-b border-grid px-3 py-2.5 align-top";
+export const th = "border-b border-line bg-carbon px-3 py-2.5 label font-normal";
+export const td = "border-b border-line px-3 py-3 align-top";
 
 export function fmtTime(iso: string | null | undefined): string {
   if (!iso) return "–";
@@ -278,4 +280,4 @@ export function fmtTime(iso: string | null | undefined): string {
 
 export const AGENCY_LABEL: Record<string, string> = { KWIRS: "KW-IRS", VIO: "VIO", FRSC: "FRSC", NONE: "None", BRIDGER_OPS: "Bridger ops" };
 
-export const input = "mt-1 block w-full border border-line bg-carbon px-3 py-2 text-text rounded-md placeholder:text-steel/60";
+export const input = "mt-1 block w-full border border-line bg-surface px-3 py-2.5 text-text rounded-md placeholder:text-steel hover:border-steel";

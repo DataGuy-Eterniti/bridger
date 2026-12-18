@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { PORTAL_PATH, useAuth } from "../auth";
+import { logoFor, useTheme } from "../theme";
 import { Icon } from "./icons";
 import { BUTTON, buttonBase } from "./ui";
 
@@ -65,7 +66,19 @@ function Account({ compact = false }: { compact?: boolean }) {
   );
 }
 
+function ThemeToggle() {
+  const { theme, toggle } = useTheme();
+  const next = theme === "light" ? "dark" : "light";
+  return (
+    <button type="button" onClick={toggle} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`}
+            className="rounded-lg border border-line bg-surface p-2 text-steel hover:border-steel hover:text-text">
+      {theme === "light" ? <Icon.Moon /> : <Icon.Sun />}
+    </button>
+  );
+}
+
 export default function Nav() {
+  const { theme } = useTheme();
   const [portalsOpen, setPortalsOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
@@ -95,7 +108,7 @@ export default function Nav() {
       <div ref={menuRef} className="relative">
         <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <Link to="/" aria-label="Bridger home" className="shrink-0">
-            <img src="/brand/primary-horizontal-reversed.svg" alt="Bridger" className="h-7 w-auto" />
+            <img src={logoFor(theme)} alt="Bridger" className="h-7 w-auto" />
           </Link>
           <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
             {SECTIONS.map((s) => <Link key={s.hash} to={{ pathname: "/", hash: s.hash }} className={link}>{s.label}</Link>)}
@@ -105,14 +118,17 @@ export default function Nav() {
             </button>
             <NavLink to="/track" className={({ isActive }) => `${link} ${isActive ? "text-text" : ""}`}>Track</NavLink>
           </nav>
-          <div className="hidden lg:block"><Account /></div>
-          <button type="button" className="rounded-md border border-line p-2 text-text lg:hidden" aria-expanded={mobileOpen}
-                  aria-label={mobileOpen ? "Close menu" : "Open menu"} onClick={() => setMobileOpen((o) => !o)}>
-            {mobileOpen ? <Icon.Close /> : <Icon.Menu />}
-          </button>
+          <div className="hidden items-center gap-2 lg:flex"><ThemeToggle /><Account /></div>
+          <div className="flex items-center gap-2 lg:hidden">
+            <ThemeToggle />
+            <button type="button" className="rounded-lg border border-line bg-surface p-2 text-text" aria-expanded={mobileOpen}
+                    aria-label={mobileOpen ? "Close menu" : "Open menu"} onClick={() => setMobileOpen((o) => !o)}>
+              {mobileOpen ? <Icon.Close /> : <Icon.Menu />}
+            </button>
+          </div>
         </div>
         {portalsOpen && (
-          <div className="absolute inset-x-0 top-full hidden border-b border-grid bg-void lg:block">
+          <div className="card absolute inset-x-0 top-full hidden border-b border-line lg:block">
             <PortalsMenu onNavigate={() => setPortalsOpen(false)} />
           </div>
         )}

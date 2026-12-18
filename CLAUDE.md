@@ -34,6 +34,8 @@ no other agents committing.
     scenario box (⬜→✅) only when a test proves it. Never remove the AI disclosure or open-source sections.
     Exception (participant approved, 18 Dec, M5 ticket): an "Acknowledgements" section sits directly above the
     final "---" footer, and the footer reads "Built by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti)".
+    Exception (participant approved, M6d): "Hackathon requirements checklist" and "Judging criteria → evidence"
+    sections sit before "Tech stack"; keep their statuses truthful (pending until the evidence exists).
 11. Event/organiser logos live only in `docs/assets/event/` (Kwara AI Summit, Ilorin Innovation Hub), plus the
     dark-variant copies in `frontend/public/event/` used by the web footer (participant request, M6c), and are
     used only to credit the hackathon. Never add government or agency seals/logos anywhere (PRD: no official
@@ -238,25 +240,32 @@ It never issues a licence, collects money or changes any other field.
 
 ## Brand (overrides handoff §8 — participant chose a new identity on 18 Dec)
 
-- Logo files: `frontend/public/brand/` (from Bridger-logo-kit.zip). Use `primary-horizontal-reversed.svg`
-  in the dark header, `favicon.svg` as favicon. Do not redraw the logo.
-- Dark UI, SpaceX/Tesla/NVIDIA-inspired but original. Tokens:
-  void `#000000` (page), carbon `#0C0D10` (panels), line `#24272D` (1 px hairlines),
-  text `#F5F5F7`, steel `#8A8F98` (secondary), ion `#00C2FF` (the ONLY accent: primary buttons,
-  agent activity, links, focus).
-- Status colours are reserved for status and always paired with a text label:
-  confirmed `#2BD47D`, suspected/pending/retrying `#FFB020`, exception/error `#FF4D4F`,
-  unavailable/unknown steel `#8A8F98` with a dashed outline.
-- M6c design language (participant decision 18 Dec, "developer-infrastructure" style; recreate the style of
-  sites like firecrawl.dev, never their logo, text, illustrations, icons, layout code or colour):
-  framing grid of hairlines `#1A1C20` (centred 1200 px column, section rules, ion "+" crosshairs at 60%),
-  bordered cells instead of floating cards, mono bracketed kickers "[ 01 / 06 ] · LABEL", two-tone copy
-  (white lead, steel continuation), browser-chrome frame for live panels, orbit diagram, line icons drawn in-house
-  (`frontend/src/components/icons.tsx`, `Orbit.tsx`).
-- Fonts (Google Fonts): Geist (UI and headlines; landing headline 56–72 px weight 600, tight tracking; big numbers
-  weight 300; Inter is only a fallback name), IBM Plex Mono (kickers, labels, IDs, evidence, tool calls, timestamps).
-  Replaces Barlow (M6c).
-- Corners: cells and chips ≤ 4 px; buttons 6 px; the pill badge is fully rounded. No gradients. No emoji.
+- Logo files: `frontend/public/brand/` (from Bridger-logo-kit.zip). Light theme: `primary-horizontal.svg` (and
+  `symbol.svg`); dark theme: `primary-horizontal-reversed.svg` (and `symbol-reversed.svg`). `favicon.svg` as favicon.
+  Do not redraw the logo.
+- THEMES (participant decision 18 Dec 17:00, M6d: friendlier, lighter). Default LIGHT; a softened DARK theme behind
+  the sun/moon toggle (saved in localStorage `bridger.theme`; OS preference only if nothing saved). All colours are
+  CSS variables in `frontend/src/index.css` (`:root` / `[data-theme="dark"]`); pages use token classes only.
+  LIGHT: page #F7F8FA, surface #FFFFFF, subtle #EEF1F5, lines #E2E6EC, grid #E6EAF0, text #0B1220, secondary
+  #5B6472, ion fill #00C2FF with #0B1220 text (buttons/AI badge), ion text/links/focus/badge #0369A1.
+  DARK: page #0B0D12, surface #12151C, lines #262B35, text #F1F3F6, secondary #9AA3AF, ion #00C2FF.
+  Ion stays the ONLY accent.
+- Status colours are reserved for status and always paired with a text label. Light: confirmed #15803D on #DCFCE7,
+  pending/retrying #B45309 on #FEF3C7, exception #B91C1C on #FEE2E2, unavailable #64748B dashed (always on its own
+  surface fill: on the light page it would be 4.48:1). Dark: #2BD47D / #FFB020 / #FF6B6D on tinted backgrounds,
+  unavailable #9AA3AF dashed.
+- WCAG AA is enforced by `frontend/src/test/contrast.test.ts` (`npm run contrast`) for both themes.
+- M6c design language kept (participant decision 18 Dec; recreate the style of sites like firecrawl.dev, never
+  their logo, text, illustrations, icons, layout code or colour): framing grid of hairlines, bordered cells, mono
+  bracketed kickers "[ 01 / 06 ] · LABEL", two-tone copy, browser-chrome frame for live panels, orbit diagram,
+  in-house line icons (`components/icons.tsx`, `Orbit.tsx`), and (M6d) the grid-net background
+  (`components/GridNet.tsx`: 32 px grid, intersection dots, radial fade, ion crosshairs, slow ion pulses that stop
+  under prefers-reduced-motion) on the landing hero and faintly behind page headers.
+- Fonts (Google Fonts): Geist (UI and headlines; body 16 px; landing headline 56–72 px weight 600, tight
+  tracking; big numbers weight 300; Inter is only a fallback name), IBM Plex Mono (kickers, labels, IDs, evidence,
+  tool calls, timestamps).
+- Radius: cards and buttons 8 px, chips/inputs 6 px, pill fully rounded. Light theme cards have a soft shadow
+  (0 1px 2px rgba(16,24,40,.06)). No emoji.
 - Every screen shows the badge `SIMULATED AGENCY DATA · SANDBOX` (dashed ion border, mono 12 px).
 - No official agency logos or seals.
 

@@ -8,7 +8,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "ui-check": "node scripts/ui-check.mjs"
+    "ui-check": "node scripts/ui-check.mjs",
+    "contrast": "vitest run src/test/contrast.test.ts",
+    "contrast:report": "vitest run src/test/contrast-report.test.ts"
   },
   "dependencies": {
     "react": "19.3.1",

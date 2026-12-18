@@ -20,6 +20,10 @@ function errorMessage(body: unknown): string | null {
   return b.detail ? JSON.stringify(b.detail) : null;
 }
 
+/** Fired when a signed-in request gets 401 (session expired, signed out elsewhere, or cleared by a demo reset).
+ *  AuthProvider listens and drops to signed-out, which unmounts every polling page. */
+export const SESSION_EXPIRED_EVENT = "bridger:session-expired";
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
@@ -32,6 +36,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     body = text;
   }
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
     const ra = res.headers.get("Retry-After");
     throw new ApiError(res.status, body, ra ? Number(ra) : null);
   }

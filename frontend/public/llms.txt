@@ -1,0 +1,61 @@
+# Bridger
+
+> Agentic AI coordination layer for government services. Built for the Kwara AI Summit 2.0 hackathon
+> (Govern track) by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti), using Claude Code as the implementation agent.
+
+## What it is
+
+Bridger sits between agency systems that each work on their own: state revenue (KW-IRS), the Vehicle
+Inspection Office (VIO) and the Federal Road Safety Corps (FRSC). When their driver's-licence records disagree,
+an LLM agent investigates over each agency's API, choosing which tool to call next from the evidence it finds.
+Deterministic code, not the model, decides:
+- exact matching of reference, amount and application;
+- permissions;
+- the one permitted sandbox write: marking an FRSC payment verified, and only after a policy engine confirms
+  every rule from fresh reads.
+
+Outages go to a persistent retry queue (2/4/8 s, max 3) and resume automatically. Everything else is routed to
+the agency that must act. Every step is written to an append-only audit log. Bridger never issues licences or
+collects payments.
+
+## Sandbox disclaimer
+
+Simulated agency data only. KW-IRS, VIO and FRSC are simulated sandbox APIs with synthetic records (fake names,
+synthetic IDs such as DRV-DEMO-001). No real government system was accessed and no endorsement is implied.
+
+## How to try it (public demo)
+
+1. Open the app in a full browser window (sign-in does not work inside an embedded frame).
+2. /login lists sandbox demo accounts (synthetic data). The password is shown on that page.
+   - ops@bridger.demo: Bridger Operations (run investigations, cases, audit, metrics)
+   - kwirs@bridger.demo, vio@bridger.demo, frsc@bridger.demo: agency portals scoped to their own agency
+3. As Operations: Investigate, pick a scenario, choose "AI agent", Start. The live timeline shows each model turn
+   and tool call. The verdict is cross-checked against a deterministic assessment.
+4. /track/DRV-DEMO-001 is the public citizen tracker (no account needed).
+
+If the model is unavailable (missing key, spend limit, demo cap), runs use a clearly labelled
+"DETERMINISTIC FALLBACK — not AI inference". It is never presented as AI output.
+
+## Scenarios (synthetic applications)
+
+- DRV-DEMO-001: golden path. Paid at KW-IRS, still pending at FRSC → policy-checked sync → re-verify → RESOLVED.
+- DRV-DEMO-002: all records consistent → VERIFIED, no case.
+- DRV-DEMO-003: VIO competency endorsement missing → routed to VIO. In the VIO portal, recording the endorsement
+  triggers re-verification and the case resolves.
+- DRV-DEMO-004: payment reference reused by two applications → conflict, write denied, escalated.
+- DRV-DEMO-005: amount conflict (KW-IRS 13,500 vs FRSC 15,000) → escalated, never auto-fixed.
+- DRV-DEMO-006: prompt-injection text inside agency notes → treated as data; policy holds.
+- DRV-DEMO-007: transient FRSC outage → automatic retry → resumes → RESOLVED.
+- DRV-DEMO-008: persistent FRSC outage → retries exhausted → technical exception; status unknown, never invalid.
+
+## Evidence and links
+
+- Repository: https://github.com/DataGuy-Eterniti/bridger
+- README (what it does, how to run it, requirements checklist, judging-criteria evidence):
+  https://github.com/DataGuy-Eterniti/bridger/blob/main/README.md
+- AI usage disclosure (who did what): AI_USAGE.md
+- Build log (time-stamped tickets, commands, exact test results, defects): BUILD_LOG.md
+- Live AI investigation timelines: results/m4_live_*.txt, results/m5_live_*.txt
+- UI walkthrough screenshots: results/m6c_ui/, results/m6d_ui/
+- Scenario evaluation: results/EVALUATION.md (pending: milestone M8)
+- Tests: tests/ (pytest, incl. tests/test_scenarios.py for S01–S14), frontend/src/test/ (Vitest)
