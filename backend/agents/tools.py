@@ -70,6 +70,8 @@ class ToolContext:
     reverified: bool = False
     retry_jobs: list[str] = field(default_factory=list)
     tracked_stage: str | None = None
+    cases_resolved: list[str] = field(default_factory=list)
+    resolved_by: str | None = None  # override for cases closed after a human agency action
 
     def cite(self, result: AgencyResult) -> str | None:
         """Evidence ref for an OK agency response, e.g. 'FRSC:DRV-DEMO-001'."""
@@ -472,15 +474,22 @@ async def reverify_records(ctx: ToolContext, a: ApplicationArgs) -> ToolOutput:
         "assessment": assessment.status, "blocking_agency": assessment.blocking_agency,
     }
     resolved = []
+    closable = []
     if payment.status == "CONFIRMED":
+        closable.append(("PAYMENT_SYNC", "Reverified: KW-IRS CONFIRMED and FRSC VERIFIED (fresh reads)"))
+    if inspection_status == "CONFIRMED":
+        closable.append(("MISSING_ENDORSEMENT", "Reverified: VIO competency CONFIRMED (fresh read)"))
+    for category, note in closable:
         for case in db.active_cases(app_id):
-            if case["category"] == "PAYMENT_SYNC":
-                db.update_case(case["id"], actor=ctx.actor, status="RESOLVED", resolved_by=ctx.actor,
-                               note="Reverified: KW-IRS CONFIRMED and FRSC VERIFIED (fresh reads)")
+            if case["category"] == category:
+                db.update_case(case["id"], actor=ctx.actor, status="RESOLVED", resolved_by=ctx.resolved_by or ctx.actor,
+                               note=note)
                 db.audit(ctx.actor, "CASE_RESOLVED", f"case:{case['id']}", "RESOLVED",
-                         investigation_id=ctx.investigation_id, detail="closed after fresh reverification")
+                         investigation_id=ctx.investigation_id, detail=f"{category} closed after fresh reverification")
                 resolved.append(case["id"])
                 ctx.case_id = case["id"]
+    ctx.cases_resolved += resolved
+    if payment.status == "CONFIRMED":
         stage = licence.advance_after_reverification(app_id, payment.status, inspection_status,
                                                      ctx.investigation_id, ctx.actor)
         ctx.tracked_stage = stage
@@ -497,7 +506,8 @@ def _agrees(a: ReportArgs, ctx: ToolContext) -> bool:
     if check is None:
         return False
     if a.status == "RESOLVED":
-        return ctx.reconciliation_applied and ctx.reverified and check.status == "VERIFIED"
+        return (ctx.reconciliation_applied or bool(ctx.cases_resolved)) and ctx.reverified \
+            and check.status == "VERIFIED"
     return check.status == a.status and check.blocking_agency == a.blocking_agency
 
 

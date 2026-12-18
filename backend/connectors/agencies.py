@@ -43,6 +43,16 @@ class VioAdapter(BaseAdapter):
     async def get_inspections(self, application_id: str) -> AgencyResult:
         return await self._fetch("/inspections", {"application_id": application_id}, _list_of(VioInspection))
 
+    async def record_endorsement(self, application_id: str, certificate_ref: str, officer: str, note: str,
+                                 token: str) -> AgencyResult:
+        """VIO officer action via the VIO portal: record a PASSED competency endorsement in the VIO sandbox."""
+        return await self._fetch(
+            "/inspections", None, _list_of(VioInspection), method="POST",
+            json={"application_id": application_id, "certificate_ref": certificate_ref, "officer": officer[:120],
+                  "note": note[:300]},
+            headers={"X-Bridger-Service-Token": token}, reject_statuses=(403, 409, 422),
+        )
+
 
 class FrscAdapter(BaseAdapter):
     agency = "FRSC"

@@ -10,7 +10,8 @@ from pathlib import Path
 import pytest
 
 from backend.database import db, usage
-from tests.conftest import ADMIN, CITIZEN, OFFICER
+from backend.security import auth
+from tests.conftest import CITIZEN, FRSC_USER, OFFICER, VIO_USER, new_session
 from tests.helpers import drain_retries, run
 
 
@@ -42,7 +43,7 @@ async def test_citizen_view_without_investigation_and_unknown_app(http):
     body = (await http.get("/api/citizen/applications/DRV-DEMO-003", headers=CITIZEN)).json()
     assert body["stage"] == "COMPETENCY_CHECK — awaiting VIO" and body["case"] is None
     assert (await http.get("/api/citizen/applications/DRV-NOPE-1", headers=CITIZEN)).status_code == 404
-    assert (await http.get("/api/citizen/applications/DRV-DEMO-001")).status_code == 403  # no role header
+    assert (await http.get("/api/citizen/applications/DRV-DEMO-001")).status_code == 200  # public, no sign-in
 
 
 # ------------------------------------------------------------------ cases, authorisations
@@ -61,9 +62,13 @@ async def test_officer_approves_or_denies_authorisation_once(http):
     await run("DRV-DEMO-005", requested="deterministic")
     (auth,) = (await http.get("/api/authorisations", headers=OFFICER, params={"status": "PENDING"})).json()[
         "authorisations"]
-    assert (await http.post(f"/api/authorisations/{auth['id']}/approve", headers=CITIZEN, json={})).status_code == 403
+    assert (await http.post(f"/api/authorisations/{auth['id']}/approve", headers=CITIZEN, json={})).status_code == 401
+    assert (await http.post(f"/api/authorisations/{auth['id']}/approve", headers=FRSC_USER, json={})).status_code == 403
     r = await http.post(f"/api/authorisations/{auth['id']}/approve", headers=OFFICER, json={"note": "checked"})
-    assert r.status_code == 200 and r.json()["status"] == "APPROVED" and r.json()["decided_by"] == "officer"
+    assert r.status_code == 200 and r.json()["status"] == "APPROVED"
+    assert r.json()["decided_by"].startswith("Demo Operations Officer <ops@bridger.demo>")
+    (approved,) = db.list_audit(action="AUTHORISATION_APPROVED")
+    assert approved["user_id"] and approved["agency"] == "BRIDGER_OPS"
     assert (await http.post(f"/api/authorisations/{auth['id']}/deny", headers=OFFICER, json={})).status_code == 409
     assert [a["outcome"] for a in db.list_audit(action="AUTHORISATION_APPROVED")] == ["APPROVED"]
     # Approval records a decision only; the FRSC record is untouched.
@@ -105,14 +110,19 @@ async def test_agencies_health(http):
 async def test_demo_reset_clears_bridger_db_but_keeps_llm_ledger(http):
     await run("DRV-DEMO-001", requested="deterministic")
     usage.record_llm_investigation("INV-LEDGER-TEST", "anthropic/claude-haiku-5.5")
-    assert (await http.post("/api/demo/reset", headers=CITIZEN)).status_code == 403
+    assert (await http.post("/api/demo/reset", headers=CITIZEN)).status_code == 401
+    assert (await http.post("/api/demo/reset", headers=VIO_USER)).status_code == 403
     r = await http.post("/api/demo/reset", headers=OFFICER)
-    assert r.status_code == 200 and r.json()["llm_usage_ledger"] == "kept"
+    assert r.status_code == 200 and r.json()["llm_usage_ledger"] == "kept" and r.json()["signed_out"] is False
+    assert auth.COOKIE in r.cookies  # the demo officer gets a fresh session (sessions were cleared with the DB)
     assert db.list_investigations() == [] and db.list_cases() == []
     assert [a["action"] for a in db.list_audit()] == ["DEMO_RESET"]
+    assert db.get_user_by_email("vio@bridger.demo") is not None  # demo accounts re-seeded
+    assert (await http.get("/api/metrics", headers=OFFICER)).status_code == 401  # old session cleared with the DB
+    OFFICER["Cookie"] = f"{auth.COOKIE}={new_session('ops@bridger.demo')}"
     assert usage.llm_investigations() == 1  # demo cap cannot be reset by resetting the demo
     assert (await http.get("/sim/frsc/applications/DRV-DEMO-001")).json()["data"]["payment_verification"] == "PENDING"
-    assert (await http.post("/api/demo/reset", headers=ADMIN)).status_code == 429
+    assert (await http.post("/api/demo/reset", headers=OFFICER)).status_code == 429
 
 
 # ------------------------------------------------------------------ metrics

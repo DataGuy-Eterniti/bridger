@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -82,13 +83,19 @@ def main(argv: list[str] | None = None) -> int:
     body = {"application_id": args.application_id}
     if args.mode:
         body["mode"] = args.mode
-    # Sandbox auth: officer role header (see backend/security/roles.py).
-    with httpx.Client(base_url=args.base_url, timeout=30, headers={"X-Bridger-Role": "officer"}) as client:
+    # Sign in to the Bridger Operations workspace (session cookie kept by the client).
+    email = os.getenv("BRIDGER_EMAIL", "ops@bridger.demo")
+    password = os.getenv("BRIDGER_PASSWORD") or os.getenv("DEMO_ACCOUNT_PASSWORD") or "bridger-demo-2026"
+    with httpx.Client(base_url=args.base_url, timeout=30) as client:
         try:
-            r = client.post("/api/investigations", json=body)
+            login = client.post("/api/auth/login", json={"email": email, "password": password})
         except httpx.HTTPError as exc:
             print(f"ERROR: cannot reach {args.base_url} ({type(exc).__name__}). Is the app running?")
             return 1
+        if login.status_code != 200:
+            print(f"ERROR: sign-in as {email} failed (HTTP {login.status_code}). Set BRIDGER_EMAIL / BRIDGER_PASSWORD.")
+            return 1
+        r = client.post("/api/investigations", json=body)
         if r.status_code != 202:
             print(f"ERROR: HTTP {r.status_code}: {r.text[:200]}")
             return 1

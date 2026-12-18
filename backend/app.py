@@ -20,11 +20,14 @@ from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
 from backend import config
+from backend.api.auth import router as auth_router
 from backend.api.citizen import router as citizen_router
 from backend.api.investigations import router as investigations_router
 from backend.api.officer import router as officer_router
+from backend.api.portal import router as portal_router
 from backend.database import db
 from backend.recovery.queue import RetryWorker, recover_on_startup
+from backend.security.auth import seed_demo_accounts
 from simulations.app import ensure_seeded, sim_app
 
 log = logging.getLogger("bridger")
@@ -53,6 +56,8 @@ async def lifespan(app_: FastAPI):
     interrupted = db.mark_interrupted()  # runs from a previous process can never finish
     if interrupted:
         log.warning("Marked %d unfinished investigation(s) INTERRUPTED", interrupted)
+    if seed_demo_accounts():
+        log.info("Seeded sandbox demo accounts (synthetic data)")
     requeued = recover_on_startup()  # persistent retry jobs survive restarts
     if requeued:
         log.warning("Requeued %d retry job(s) left RUNNING", requeued)
@@ -77,6 +82,8 @@ app.include_router(api)
 app.include_router(investigations_router)
 app.include_router(officer_router)
 app.include_router(citizen_router)
+app.include_router(auth_router)
+app.include_router(portal_router)
 app.mount("/sim", sim_app)
 
 

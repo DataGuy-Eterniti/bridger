@@ -110,16 +110,35 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - LLM safeguards (system, labelled): mandatory reverify after a write the model did not reverify; queue a
   retry if an agency was unavailable and the model did not.
 - Audit: `audit_events` append-only (no UPDATE/DELETE code; SQLite triggers abort them).
-- Roles (SANDBOX AUTH, header `X-Bridger-Role: citizen|officer|admin`): citizen → only
-  `GET /api/citizen/applications/{id}`; officer/admin → investigations, cases, authorisations, audit,
-  `/api/agencies/health`, `/api/metrics`, `POST /api/demo/reset` (10 s rate limit; clears bridger.db; keeps
-  `data/llm_usage.db`, which holds the LLM cap/budget counters). `POST /api/officer/records/modify` is always 403.
+- Access (M6b, participant decision 18 Dec 15:40, replaces the M5 trusted header): signed-in workspaces via a
+  server-side session cookie (`backend/security/auth.py`, `roles.py`). BRIDGER_OPS → investigations, cases,
+  authorisations, audit, `/api/agencies/health`, `/api/metrics`, `POST /api/demo/reset` (10 s rate limit; clears
+  bridger.db incl. accounts/sessions, re-seeds demo accounts, re-issues the caller's session; keeps
+  `data/llm_usage.db`, which holds the LLM cap/budget counters). KWIRS/VIO/FRSC → `/api/portal/*` only, scoped
+  server-side to their own agency. Citizen tracker `GET /api/citizen/applications/{id}` is public.
+  `POST /api/officer/records/modify` is always 403. Refusals are audited with user id + agency.
+
+## Accounts and agency portals (built in M6b)
+
+- Users in bridger.db (email unique lower-case, scrypt hash with per-user salt; `BRIDGER_SCRYPT_N` default 2**14).
+  Sessions: random token in httpOnly SameSite=Lax cookie `bridger_session` (Secure unless host is local / *.test or
+  forwarded https), only sha256(token) stored, 8 h, logout deletes. Login rate limit 5 failures / 5 min per
+  email+IP (in memory). Generic login errors.
+- Demo accounts seeded at startup (and after demo reset): ops@, kwirs@, vio@, frsc@bridger.demo, password
+  `DEMO_ACCOUNT_PASSWORD` (default bridger-demo-2026), shown on /login as "Sandbox accounts · synthetic data".
+- Portal API: `/api/portal/summary`, `/activity?after=`, `/cases`, `/cases/{id}` (+ the agency's own fresh record),
+  `POST /cases/{id}/acknowledge`, `GET /approvals`, `POST /approvals/{id}` {decision, note}. VIO only:
+  `POST /api/portal/vio/endorsements` → token-guarded `POST /sim/vio/inspections` → audited officer action →
+  `reverify_after_agency_action` (labelled deterministic re-verification) → MISSING_ENDORSEMENT case RESOLVED with
+  `resolved_by="officer"` (not counted as autonomous).
+- Tests: `BRIDGER_SQLITE_FAST=1` (no fsync) and low scrypt cost are set only in `tests/conftest.py`.
 
 ## Frontend (built in M6)
 
 - `frontend/`: Vite 8 + React 19 + TypeScript 6 + Tailwind 4 (`@theme` tokens in `src/index.css` = Brand section).
   React Router pages: `/` overview, `/investigate[/:id]`, `/cases[/:id]`, `/audit`, `/track[/:id]` (citizen).
-- `src/api.ts` sends `X-Bridger-Role` on every request; header "Sandbox role" switch (Officer / Citizen).
+- `src/auth.tsx` session context (`/api/auth/me`); header shows "Signed in as <name> · <agency>" + Sign out.
+  Routes are guarded per workspace; `/portal/kwirs|vio|frsc` (`src/pages/Portal.tsx`), `/login`, `/signup`.
 - All numbers come from the API (no hard-coded statistics). Evidence on case detail comes from
   `GET /api/cases/{id}/evidence` (fresh reads through Bridger's connectors); `GET /api/cases/{id}/audit`.
 - Status chips always carry a text label; unavailable/unknown = steel dashed. Radius tokens capped at 4 px.
@@ -241,7 +260,7 @@ python -m scripts.reset_demo                           # reseed sandbox + clear 
 python -m pytest -q                                    # tests
 
 python -m scripts.run_investigation DRV-DEMO-001 [--mode deterministic] [--save results\x.txt]
-# API calls need -H "X-Bridger-Role: officer" (citizen | officer | admin; sandbox auth only)
+# sign in at /login (demo accounts listed there); scripts sign in as ops@bridger.demo (BRIDGER_EMAIL/BRIDGER_PASSWORD)
 python -m pytest -m live -q                            # one real OpenRouter investigation (spends credit)
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)

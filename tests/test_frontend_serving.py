@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tests.conftest import OFFICER
+from tests.conftest import OFFICER, VIO_USER
 
 
 @pytest.fixture
@@ -63,4 +63,5 @@ async def test_case_evidence_and_audit_endpoints(http):
     assert ev["vio"]["outcome"] == "OK" and ev["inspection"]["status"] == "CONFIRMED"
     au = (await http.get(f"/api/cases/{case_id}/audit", headers=OFFICER)).json()["audit_events"]
     assert {"CASE_CREATED", "CASE_ROUTED"} <= {a["action"] for a in au}
-    assert (await http.get(f"/api/cases/{case_id}/evidence", headers={"X-Bridger-Role": "citizen"})).status_code == 403
+    assert (await http.get(f"/api/cases/{case_id}/evidence")).status_code == 401           # signed out
+    assert (await http.get(f"/api/cases/{case_id}/evidence", headers=VIO_USER)).status_code == 403  # agency user

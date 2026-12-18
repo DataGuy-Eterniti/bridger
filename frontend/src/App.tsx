@@ -1,65 +1,65 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes } from "react-router-dom";
-import { getRole, setRole as setApiRole, type Role } from "./api";
-import { SandboxBadge } from "./components/ui";
+import type { ReactNode } from "react";
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import type { Agency } from "./api";
+import { AGENCY_TITLE, AuthProvider, PORTAL_PATH, useAuth } from "./auth";
+import { Loading, SandboxBadge } from "./components/ui";
 import Audit from "./pages/Audit";
 import CaseDetail from "./pages/CaseDetail";
 import Cases from "./pages/Cases";
 import Citizen from "./pages/Citizen";
 import Investigate from "./pages/Investigate";
+import { Login, Signup } from "./pages/Login";
 import Overview from "./pages/Overview";
-
-const ROLE_KEY = "bridger.role";
-
-function initialRole(): Role {
-  try {
-    const saved = localStorage.getItem(ROLE_KEY);
-    if (saved === "officer" || saved === "citizen") return saved;
-  } catch {
-    /* storage unavailable: default */
-  }
-  return getRole();
-}
-
-const RoleContext = createContext<{ role: Role; setRole: (r: Role) => void }>({ role: "officer", setRole: () => {} });
-export const useRole = () => useContext(RoleContext);
+import Portal from "./pages/Portal";
 
 type NavItem = { to: string; label: string; end?: boolean };
 
-const OFFICER_NAV: NavItem[] = [
+const OPS_NAV: NavItem[] = [
   { to: "/", label: "Overview", end: true },
   { to: "/investigate", label: "Investigate" },
   { to: "/cases", label: "Cases" },
   { to: "/audit", label: "Audit trail" },
   { to: "/track", label: "Citizen tracker" },
 ];
-const CITIZEN_NAV: NavItem[] = [{ to: "/track", label: "Track my application" }];
 
-function RoleSwitch() {
-  const { role, setRole } = useRole();
+function navFor(agency: Agency | undefined): NavItem[] {
+  if (agency === "BRIDGER_OPS") return OPS_NAV;
+  if (agency) return [{ to: PORTAL_PATH[agency], label: AGENCY_TITLE[agency] }, { to: "/track", label: "Citizen tracker" }];
+  return [{ to: "/track", label: "Track an application" }, { to: "/login", label: "Officer sign in" }];
+}
+
+function AccountBar() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  if (!user) {
+    return (
+      <NavLink to="/login" className="heading border border-line px-3 py-1.5 text-[11px] text-text hover:border-ion hover:text-ion rounded-sm">
+        Sign in
+      </NavLink>
+    );
+  }
   return (
-    <div role="group" aria-label="Sandbox role" className="flex items-center gap-2">
-      <span className="eyebrow hidden sm:inline">Sandbox role</span>
-      <div className="flex border border-line rounded-sm">
-        {(["officer", "citizen"] as Role[]).map((r) => (
-          <button
-            key={r}
-            type="button"
-            aria-pressed={role === r}
-            onClick={() => setRole(r)}
-            className={`heading px-3 py-1.5 text-[11px] ${role === r ? "bg-ion text-void" : "text-steel hover:text-text"}`}
-          >
-            {r}
-          </button>
-        ))}
-      </div>
+    <div className="flex flex-wrap items-center gap-3">
+      <span className="text-[13px] text-steel">
+        Signed in as <span className="text-text">{user.name}</span> · <span className="font-mono text-[12px]">{user.agency_name}</span>
+      </span>
+      <button
+        type="button"
+        onClick={async () => {
+          await logout();
+          navigate("/login");
+        }}
+        className="heading border border-line px-3 py-1.5 text-[11px] text-text hover:border-ion hover:text-ion rounded-sm"
+      >
+        Sign out
+      </button>
     </div>
   );
 }
 
 function Shell({ children }: { children: ReactNode }) {
-  const { role } = useRole();
-  const nav = role === "officer" ? OFFICER_NAV : CITIZEN_NAV;
+  const { user } = useAuth();
+  const nav = navFor(user?.agency);
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:bg-ion focus:px-3 focus:py-2 focus:text-void">
@@ -69,9 +69,12 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-4">
             <img src="/brand/primary-horizontal-reversed.svg" alt="Bridger" className="h-8 w-auto" />
+            {user && user.agency !== "BRIDGER_OPS" && (
+              <span className="heading border-l border-line pl-4 text-[13px] text-text">{AGENCY_TITLE[user.agency]}</span>
+            )}
             <span className="hidden md:inline-flex"><SandboxBadge /></span>
           </div>
-          <RoleSwitch />
+          <AccountBar />
         </div>
         <div className="px-4 pb-3 md:hidden"><SandboxBadge /></div>
       </header>
@@ -103,44 +106,49 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-function OfficerOnly({ children }: { children: ReactNode }) {
-  const { role } = useRole();
-  return role === "officer" ? <>{children}</> : <Navigate to="/track" replace />;
+/** Only the given workspace may see this route; others go to their own home, signed-out users to /login. */
+function RequireWorkspace({ agency, children }: { agency: Agency; children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Loading label="Checking session" />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (user.agency !== agency) return <Navigate to={PORTAL_PATH[user.agency]} replace />;
+  return <>{children}</>;
 }
 
+function Home() {
+  const { user, loading } = useAuth();
+  if (loading) return <Loading label="Checking session" />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (user.agency !== "BRIDGER_OPS") return <Navigate to={PORTAL_PATH[user.agency]} replace />;
+  return <Overview />;
+}
+
+const ops = (el: ReactNode) => <RequireWorkspace agency="BRIDGER_OPS">{el}</RequireWorkspace>;
+
 export default function App() {
-  const [role, setRoleState] = useState<Role>(() => {
-    const r = initialRole();
-    setApiRole(r);
-    return r;
-  });
-  const setRole = (r: Role) => {
-    setApiRole(r);
-    setRoleState(r);
-    try {
-      localStorage.setItem(ROLE_KEY, r);
-    } catch {
-      /* ignore */
-    }
-  };
   return (
-    <RoleContext.Provider value={{ role, setRole }}>
+    <AuthProvider>
       <BrowserRouter>
         <Shell>
-          {/* key={role}: every page refetches with the new role header when the role changes */}
-          <Routes key={role}>
-            <Route path="/" element={<OfficerOnly><Overview /></OfficerOnly>} />
-            <Route path="/investigate" element={<OfficerOnly><Investigate /></OfficerOnly>} />
-            <Route path="/investigate/:id" element={<OfficerOnly><Investigate /></OfficerOnly>} />
-            <Route path="/cases" element={<OfficerOnly><Cases /></OfficerOnly>} />
-            <Route path="/cases/:id" element={<OfficerOnly><CaseDetail /></OfficerOnly>} />
-            <Route path="/audit" element={<OfficerOnly><Audit /></OfficerOnly>} />
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/investigate" element={ops(<Investigate />)} />
+            <Route path="/investigate/:id" element={ops(<Investigate />)} />
+            <Route path="/cases" element={ops(<Cases />)} />
+            <Route path="/cases/:id" element={ops(<CaseDetail />)} />
+            <Route path="/audit" element={ops(<Audit />)} />
+            <Route path="/portal/kwirs" element={<RequireWorkspace agency="KWIRS"><Portal agency="KWIRS" /></RequireWorkspace>} />
+            <Route path="/portal/vio" element={<RequireWorkspace agency="VIO"><Portal agency="VIO" /></RequireWorkspace>} />
+            <Route path="/portal/frsc" element={<RequireWorkspace agency="FRSC"><Portal agency="FRSC" /></RequireWorkspace>} />
             <Route path="/track" element={<Citizen />} />
             <Route path="/track/:id" element={<Citizen />} />
-            <Route path="*" element={<Navigate to={role === "officer" ? "/" : "/track"} replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Shell>
       </BrowserRouter>
-    </RoleContext.Provider>
+    </AuthProvider>
   );
 }

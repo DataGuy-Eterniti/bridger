@@ -6,6 +6,7 @@ public-demo guards: DEMO_MAX_LLM_INVESTIGATIONS and OPENROUTER_TOKEN_BUDGET are 
 
 from __future__ import annotations
 
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -35,6 +36,9 @@ def ledger_path() -> Path:
 def _connect() -> Iterator[sqlite3.Connection]:
     path = ledger_path()
     conn = sqlite3.connect(path, timeout=10)
+    if os.getenv("BRIDGER_SQLITE_FAST") == "1":  # tests only: skip fsync; production keeps SQLite defaults
+        conn.execute("PRAGMA synchronous=OFF")
+        conn.execute("PRAGMA journal_mode=MEMORY")
     try:
         if path not in _initialised:
             conn.executescript(SCHEMA)

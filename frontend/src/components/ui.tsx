@@ -143,9 +143,11 @@ export function Empty({ children }: { children: ReactNode }) {
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const msg =
     error instanceof ApiError
-      ? error.status === 403
-        ? "This view needs the Officer sandbox role."
-        : `The server answered HTTP ${error.status}. ${error.message}`
+      ? error.status === 401
+        ? "Your session has ended. Please sign in again."
+        : error.status === 403
+          ? "Your workspace cannot open this view."
+          : `The server answered HTTP ${error.status}. ${error.message}`
       : error instanceof Error
         ? `Could not reach Bridger: ${error.message}`
         : "Something went wrong.";

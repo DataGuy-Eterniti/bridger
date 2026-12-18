@@ -277,3 +277,41 @@ async def _run_llm(ctx: ToolContext, rec: Recorder, plan: ModePlan, llm_client: 
 
     rec("ERROR", outcome=stop_reason, summary=f"LLM run stopped without a verdict: {stop_reason}")
     return None
+
+
+REVERIFY_LABEL = "RE-VERIFICATION after agency officer action — deterministic, not AI inference"
+
+
+async def reverify_after_agency_action(application_id: str, *, trigger: str, user_label: str,
+                                       transport: httpx.AsyncBaseTransport | None = None) -> dict[str, Any]:
+    """Fresh reads of all three agencies after an officer recorded something on their own system.
+
+    Closes cases only through reverify_records (same rule as everywhere: fresh evidence first). Cases closed this
+    way are attributed to the officer action (resolved_by="officer"), not counted as autonomous resolutions.
+    """
+    inv_id = db.create_investigation(application_id, "deterministic", FALLBACK, False, None,
+                                     "REVERIFY_AFTER_AGENCY_ACTION")
+    started = time.monotonic()
+    rec = Recorder(inv_id, start_seq=0)
+    rec("DECISION", outcome="REVERIFY_AFTER_AGENCY_ACTION", summary=f"{REVERIFY_LABEL}: {trigger} by {user_label}")
+    ctx: ToolContext | None = None
+    async with httpx.AsyncClient(transport=transport, timeout=config.DEFAULT_CONNECTOR_TIMEOUT_S) as http:
+        ctx = _context(inv_id, application_id, http, "system")
+        ctx.resolved_by = "officer"
+        deadline = started + 60
+        await call_tool(ctx, rec, "reverify_records", {"application_id": application_id}, deadline)
+        a = ctx.assessment
+        status = "RESOLVED" if ctx.cases_resolved and a is not None and a.status == "VERIFIED" else (
+            a.status if a else "UNKNOWN")
+        await call_tool(ctx, rec, "generate_report", {
+            "status": status,
+            "blocking_agency": "NONE" if status in ("RESOLVED", "VERIFIED") else (a.blocking_agency if a else "NONE"),
+            "recommended_action": (f"Resolved after {trigger}; next step FRSC biometric capture." if status == "RESOLVED"
+                                   else (a.recommended_action if a else "Re-run later."))[:300],
+            "evidence_refs": ctx.evidence[:12],
+            "summary": f"{REVERIFY_LABEL}. {application_id}: {status}.",
+        }, deadline)
+    verdict = {**(ctx.verdict or {}), "mode": FALLBACK, "label": REVERIFY_LABEL, "trigger": trigger}
+    db.update_investigation(inv_id, status="COMPLETED", verdict=verdict, finished_at=db.now_iso(),
+                            duration_ms=round((time.monotonic() - started) * 1000))
+    return {"investigation_id": inv_id, "verdict": verdict, "cases_resolved": list(ctx.cases_resolved)}

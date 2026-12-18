@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import secrets
+import os
 import sqlite3
 import time
 from collections.abc import Iterator
@@ -107,7 +108,9 @@ CREATE TABLE IF NOT EXISTS audit_events (
     outcome TEXT NOT NULL,
     policy_reasons TEXT,               -- JSON list
     investigation_id TEXT,
-    detail TEXT
+    detail TEXT,
+    user_id TEXT,                      -- signed-in officer, when a human acted
+    agency TEXT                        -- that officer's agency
 );
 CREATE TRIGGER IF NOT EXISTS audit_events_no_update BEFORE UPDATE ON audit_events
 BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
@@ -130,6 +133,21 @@ CREATE TABLE IF NOT EXISTS retry_jobs (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL UNIQUE,          -- lower-cased
+    name TEXT NOT NULL,
+    agency TEXT NOT NULL,                -- BRIDGER_OPS | KWIRS | VIO | FRSC
+    password_hash TEXT NOT NULL,         -- scrypt$n$r$p$salt$hash
+    is_demo INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,         -- sha256 of the cookie token; the raw token is never stored
+    user_id TEXT NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL,
+    expires_at REAL NOT NULL             -- unix seconds
+);
 CREATE TABLE IF NOT EXISTS workflow_state (
     application_id TEXT PRIMARY KEY,
     tracked_stage TEXT NOT NULL,
@@ -144,7 +162,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_active_job ON retry_jobs (fingerprint) WHER
 CREATE INDEX IF NOT EXISTS idx_jobs_due ON retry_jobs (status, next_attempt_at);
 """
 
-_MIGRATIONS = {"cases": {"updated_at": "TEXT", "resolved_at": "TEXT", "resolved_by": "TEXT"}}
+_MIGRATIONS = {"cases": {"updated_at": "TEXT", "resolved_at": "TEXT", "resolved_by": "TEXT"},
+               "audit_events": {"user_id": "TEXT", "agency": "TEXT"}}
 _initialised: set[Path] = set()
 
 
@@ -172,6 +191,9 @@ def connect() -> Iterator[sqlite3.Connection]:
     path = db_path()
     conn = sqlite3.connect(path, timeout=10)
     conn.row_factory = sqlite3.Row
+    if os.getenv("BRIDGER_SQLITE_FAST") == "1":  # tests only: skip fsync; production keeps SQLite defaults
+        conn.execute("PRAGMA synchronous=OFF")
+        conn.execute("PRAGMA journal_mode=MEMORY")
     try:
         if path not in _initialised:
             _migrate(conn)
@@ -329,14 +351,15 @@ def list_events(inv_id: str, after: int = 0) -> list[dict[str, Any]]:
 # ------------------------------------------------------------ audit (append-only)
 
 def audit(actor: str, action: str, resource: str, outcome: str, *, policy_reasons: list[str] | None = None,
-          investigation_id: str | None = None, detail: str | None = None) -> None:
+          investigation_id: str | None = None, detail: str | None = None, user_id: str | None = None,
+          agency: str | None = None) -> None:
     with connect() as conn:
         conn.execute(
             "INSERT INTO audit_events (created_at, actor, action, resource, outcome, policy_reasons, investigation_id, "
-            "detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "detail, user_id, agency) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (now_iso(), actor, action, resource, outcome,
              json.dumps(policy_reasons) if policy_reasons is not None else None, investigation_id,
-             (detail or "")[:500] or None),
+             (detail or "")[:500] or None, user_id, agency),
         )
 
 
@@ -656,3 +679,62 @@ def metrics() -> dict[str, Any]:
     m["llm_cost_usd_all_time"] = ledger["cost_usd"]
     m["token_budget"] = config.token_budget()
     return m
+
+
+# ------------------------------------------------------------ users & sessions
+
+def get_user_by_email(email: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_user(user_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_user(email: str, name: str, agency: str, password_hash: str, is_demo: bool = False) -> dict[str, Any]:
+    user = {"id": new_id("USR"), "email": email, "name": name, "agency": agency, "password_hash": password_hash,
+            "is_demo": int(is_demo), "created_at": now_iso()}
+    with connect() as conn:
+        conn.execute("INSERT INTO users (id, email, name, agency, password_hash, is_demo, created_at) "
+                     "VALUES (?, ?, ?, ?, ?, ?, ?)", tuple(user.values()))
+    return user
+
+
+def create_users_if_absent(users: list[tuple[str, str, str, str, bool]]) -> int:
+    """Insert (email, name, agency, password_hash, is_demo) rows whose email is new, in one transaction."""
+    with connect() as conn:
+        existing = {r[0] for r in conn.execute("SELECT email FROM users").fetchall()}
+        rows = [(new_id("USR"), e, n, a, h, int(d), now_iso()) for e, n, a, h, d in users if e not in existing]
+        conn.executemany("INSERT INTO users (id, email, name, agency, password_hash, is_demo, created_at) "
+                         "VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+    return len(rows)
+
+
+def demo_emails_missing(emails: list[str]) -> list[str]:
+    with connect() as conn:
+        existing = {r[0] for r in conn.execute("SELECT email FROM users").fetchall()}
+    return [e for e in emails if e not in existing]
+
+
+def create_session(token_hash: str, user_id: str, expires_at: float) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE expires_at < ?", (time.time(),))
+        conn.execute("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)",
+                     (token_hash, user_id, now_iso(), expires_at))
+
+
+def session_user(token_hash: str, now: float) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+            (token_hash, now)).fetchone()
+    return dict(row) if row else None
+
+
+def delete_session(token_hash: str) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))

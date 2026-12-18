@@ -134,18 +134,21 @@ cd frontend; npm install; npm run build; cd ..
 # run: ONE process serves the web app at /, the Bridger API at /api and the sandbox agencies at /sim
 python -m uvicorn backend.app:app --port 8000
 #   open http://localhost:8000/    (API docs: /docs · simulated agency APIs: /sim/docs)
+#   sign in with a sandbox demo account (shown on the login page; synthetic data):
+#   ops@ / kwirs@ / vio@ / frsc@bridger.demo, password from DEMO_ACCOUNT_PASSWORD (default bridger-demo-2026)
+#   the citizen tracker at /track is public
 
 # in a second terminal (venv active)
 python -m scripts.reset_demo     # reseed all sandbox agencies and clear injected faults (max once per 10 s)
 python -m scripts.run_investigation DRV-DEMO-001                       # AI investigation (OpenRouter)
 python -m scripts.run_investigation DRV-DEMO-001 --mode deterministic  # labelled fallback, no AI
 python -m scripts.run_investigation DRV-DEMO-007   # transient outage: automatic retry, then resolves
-# API calls need the sandbox role header, e.g.  -H "X-Bridger-Role: officer"  (citizen | officer | admin)
+# scripts sign in as ops@bridger.demo (override with BRIDGER_EMAIL / BRIDGER_PASSWORD)
 python -m pytest -q              # test suite (no server needed, spends no model credit)
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
 cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
-cd frontend; npm run ui-check    # optional: drives the UI in Microsoft Edge, screenshots to results/m6_ui/
+cd frontend; npm run ui-check    # optional: Edge walkthrough (ops investigates, VIO records endorsement), results/m6b_ui/
 ```
 _The sandbox seeds itself on first start. More commands are added as each milestone is verified._
 <!-- COMMANDS:END -->
@@ -183,6 +186,7 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 - [x] M4 LLM tool-calling agent
 - [x] M5 Workflow and failure recovery
 - [x] M6 Frontend
+- [x] M6b Agency portals (sign-in, KW-IRS / VIO / FRSC workspaces)
 - [x] M7 Cases, audit and permissions
 - [ ] M8 Scenario evaluation
 <!-- STATUS:END -->

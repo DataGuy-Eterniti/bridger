@@ -5,14 +5,13 @@ from __future__ import annotations
 import re
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from backend import config
 from backend.agents.tools import ID_PATTERN
 from backend.connectors import FrscAdapter, Outcome
 from backend.database import db
 from backend.reconciliation import canonical
-from backend.security.roles import require
 from backend.workflows import licence
 
 router = APIRouter(prefix="/api/citizen", tags=["Citizen"])
@@ -36,8 +35,8 @@ def _message(status: str | None, agency: str | None) -> str:
 
 
 @router.get("/applications/{application_id}")
-async def citizen_application(application_id: str, request: Request,
-                              _: str = Depends(require("citizen", "officer", "admin"))):
+async def citizen_application(application_id: str, request: Request):
+    """Public (no sign-in): minimal progress only."""
     if not re.fullmatch(ID_PATTERN, application_id):
         raise HTTPException(422, "invalid application id")
     app_id = canonical(application_id)

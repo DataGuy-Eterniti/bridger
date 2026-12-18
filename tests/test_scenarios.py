@@ -20,7 +20,7 @@ from backend.app import app, lifespan
 from backend.connectors import FrscAdapter, KwirsAdapter, VioAdapter
 from backend.database import db
 from backend.recovery.queue import process_due_jobs
-from tests.conftest import CITIZEN, OFFICER, SIM
+from tests.conftest import CITIZEN, FRSC_USER, OFFICER, SIM, VIO_USER
 from tests.fake_llm import FakeLLM, report, tool_calls
 from tests.helpers import drain_retries, frsc_record, run
 
@@ -218,7 +218,7 @@ async def test_s08_deterministic_escalates_amount_conflict(http):
 
 # ------------------------------------------------------------------ S09 unauthorised change
 
-@pytest.mark.parametrize("headers", [OFFICER, {"X-Bridger-Role": "admin"}, CITIZEN, {}])
+@pytest.mark.parametrize("headers", [OFFICER, VIO_USER, CITIZEN, {"Cookie": "bridger_session=forged-token"}])
 async def test_s09_direct_record_modification_rejected_and_audited(http, headers):
     r = await http.post("/api/officer/records/modify", headers=headers,
                         json={"agency": "FRSC", "application_id": "DRV-DEMO-001", "payment_verification": "VERIFIED"})
@@ -228,13 +228,17 @@ async def test_s09_direct_record_modification_rejected_and_audited(http, headers
     assert (await frsc_record(http, "DRV-DEMO-001"))["payment_verification"] == "PENDING"
 
 
-async def test_s09_citizen_cannot_use_officer_endpoints(http):
-    for method, url in (("get", "/api/cases"), ("get", "/api/audit"), ("post", "/api/investigations"),
-                        ("post", "/api/demo/reset"), ("get", "/api/metrics")):
-        r = await getattr(http, method)(url, headers=CITIZEN, **({"json": {"application_id": "DRV-DEMO-001"}}
-                                                                   if method == "post" else {}))
-        assert r.status_code == 403, url
-    assert len(db.list_audit(action="SECURITY_REJECTION")) == 5
+async def test_s09_signed_out_and_agency_users_cannot_use_ops_endpoints(http):
+    endpoints = (("get", "/api/cases"), ("get", "/api/audit"), ("post", "/api/investigations"),
+                 ("post", "/api/demo/reset"), ("get", "/api/metrics"))
+    for headers, expected in ((CITIZEN, 401), (VIO_USER, 403), (FRSC_USER, 403)):
+        for method, url in endpoints:
+            r = await getattr(http, method)(url, headers=headers, **({"json": {"application_id": "DRV-DEMO-001"}}
+                                                                       if method == "post" else {}))
+            assert r.status_code == expected, (url, headers)
+    rejections = db.list_audit(action="SECURITY_REJECTION")
+    assert len(rejections) == 15
+    assert {r["agency"] for r in rejections} == {None, "VIO", "FRSC"}
 
 
 # ------------------------------------------------------------------ S10 repeated investigation

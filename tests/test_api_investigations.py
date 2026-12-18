@@ -6,7 +6,7 @@ from backend.app import app, lifespan
 from backend.database import db
 from tests.fake_llm import FakeLLM, report, tool_calls
 
-OFFICER = {"X-Bridger-Role": "officer"}
+from tests.conftest import OFFICER  # session cookie for ops@bridger.demo
 
 
 async def test_post_deterministic_and_poll(http):

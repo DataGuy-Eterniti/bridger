@@ -46,6 +46,9 @@ def connect(agency: str) -> Iterator[sqlite3.Connection]:
     """Open the agency's own DB; commit on success, roll back on error, always close."""
     conn = sqlite3.connect(db_path(agency), timeout=5)
     conn.row_factory = sqlite3.Row
+    if os.getenv("BRIDGER_SQLITE_FAST") == "1":  # tests only: skip fsync; production keeps SQLite defaults
+        conn.execute("PRAGMA synchronous=OFF")
+        conn.execute("PRAGMA journal_mode=MEMORY")
     try:
         yield conn
         conn.commit()

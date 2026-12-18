@@ -12,6 +12,7 @@ from backend.agents.orchestrator import FALLBACK, run_investigation, start_inves
 from backend.agents.tools import ID_PATTERN
 from backend.database import db
 from backend.reconciliation import canonical
+from backend.security.auth import User
 from backend.security.roles import STAFF, require
 
 router = APIRouter(prefix="/api", tags=["Investigations"])
@@ -34,9 +35,11 @@ def _public(inv: dict) -> dict:
 
 @router.post("/investigations", status_code=202)
 async def create_investigation(req: InvestigationRequest, background: BackgroundTasks, request: Request,
-                               role: str = Depends(require(*STAFF))):
+                               user: User = Depends(require(*STAFF))):
     application_id = canonical(req.application_id)
     inv_id, plan = start_investigation(application_id, req.mode)
+    db.audit(user.actor, "INVESTIGATION_REQUESTED", f"application:{application_id}", plan.mode, investigation_id=inv_id,
+             user_id=user.id, agency=user.agency)
     state = request.app.state
     background.add_task(
         run_investigation, inv_id, application_id, plan,
@@ -45,19 +48,19 @@ async def create_investigation(req: InvestigationRequest, background: Background
         backoff=getattr(state, "model_backoff", (2, 4, 8)),
     )
     return {"id": inv_id, "application_id": application_id, "status": "RUNNING", "mode": plan.mode,
-            "model": plan.model, "fallback_reason": plan.fallback_reason, "requested_by": role,
+            "model": plan.model, "fallback_reason": plan.fallback_reason, "requested_by": user.email,
             "mode_label": LABEL if plan.mode == FALLBACK else AI_LABEL}
 
 
 @router.get("/investigations")
 async def list_investigations(application_id: str | None = None, limit: int = Query(50, ge=1, le=200),
-                              _: str = Depends(require(*STAFF))):
+                              _: User = Depends(require(*STAFF))):
     return {"investigations": [_public(i) for i in db.list_investigations(limit, canonical(application_id)
                                                                           if application_id else None)]}
 
 
 @router.get("/investigations/{inv_id}")
-async def get_investigation(inv_id: str, _: str = Depends(require(*STAFF))):
+async def get_investigation(inv_id: str, _: User = Depends(require(*STAFF))):
     inv = db.get_investigation(inv_id)
     if inv is None:
         raise HTTPException(404, "investigation not found")
@@ -65,14 +68,14 @@ async def get_investigation(inv_id: str, _: str = Depends(require(*STAFF))):
 
 
 @router.get("/investigations/{inv_id}/events")
-async def get_events(inv_id: str, after: int = Query(0, ge=0), _: str = Depends(require(*STAFF))):
+async def get_events(inv_id: str, after: int = Query(0, ge=0), _: User = Depends(require(*STAFF))):
     if db.get_investigation(inv_id) is None:
         raise HTTPException(404, "investigation not found")
     return {"investigation_id": inv_id, "events": db.list_events(inv_id, after)}
 
 
 @router.get("/metrics")
-async def get_metrics(_: str = Depends(require(*STAFF))):
+async def get_metrics(_: User = Depends(require(*STAFF))):
     m = db.metrics()
     m["total_tokens"] = m["prompt_tokens"] + m["completion_tokens"]
     m["source"] = "counted from data/bridger.db (LLM usage guard from data/llm_usage.db)"

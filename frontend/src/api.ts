@@ -1,26 +1,29 @@
-// Bridger API client. Every request carries the sandbox role header (X-Bridger-Role).
-// SANDBOX AUTH ONLY: the backend trusts this header; production would need real authentication.
+// Bridger API client. Auth is a server-side session in an httpOnly cookie (sent automatically on same-origin
+// requests); the browser never sees the token. The citizen tracker endpoints are public.
 
-export type Role = "officer" | "citizen";
-export const ROLE_HEADER = "X-Bridger-Role";
-
-let currentRole: Role = "officer";
-export const getRole = (): Role => currentRole;
-export const setRole = (role: Role): void => {
-  currentRole = role;
-};
+export type Agency = "BRIDGER_OPS" | "KWIRS" | "VIO" | "FRSC";
 
 export class ApiError extends Error {
   constructor(public status: number, public body: unknown, public retryAfter: number | null) {
-    super(typeof body === "object" && body && "detail" in body ? JSON.stringify((body as { detail: unknown }).detail) : `HTTP ${status}`);
+    super(errorMessage(body) ?? `HTTP ${status}`);
   }
+}
+
+function errorMessage(body: unknown): string | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as { detail?: unknown; message?: unknown };
+  if (typeof b.message === "string") return b.message;
+  if (b.detail && typeof b.detail === "object" && typeof (b.detail as { message?: unknown }).message === "string") {
+    return (b.detail as { message: string }).message;
+  }
+  if (typeof b.detail === "string") return b.detail;
+  return b.detail ? JSON.stringify(b.detail) : null;
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set(ROLE_HEADER, currentRole);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const res = await fetch(path, { ...init, headers });
+  const res = await fetch(path, { ...init, headers, credentials: "same-origin" });
   const text = await res.text();
   let body: unknown = null;
   try {
@@ -188,4 +191,37 @@ export interface AgencyEvidence {
   record_ref: string | null;
   error: string | null;
   fields: Record<string, unknown>[];
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  agency: Agency;
+  agency_name: string;
+}
+
+export interface PortalSummary {
+  agency: Agency;
+  agency_name: string;
+  cases: { open: number; escalated: number; resolved: number; total: number };
+  approvals_waiting: number;
+  sandbox_health: { status: string; latency_ms: number };
+  automation_today: { bridger_actions_on_your_system: number; policy_guarded_writes: number; automatic_retries: number };
+}
+
+export interface PortalEvent {
+  id: number;
+  investigation_id: string;
+  application_id: string;
+  type: string;
+  tool: string | null;
+  outcome: string | null;
+  summary: string | null;
+  latency_ms: number | null;
+  created_at: string;
+}
+
+export interface PortalCase extends Case {
+  your_system_record?: AgencyEvidence;
 }
