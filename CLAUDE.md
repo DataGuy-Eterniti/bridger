@@ -6,8 +6,8 @@ disagree, this file wins (it records decisions the participant made after the ha
 
 ## Who owns this
 
-The participant (Abdulrasaq) is the sole human author, decision-maker and owner. You are the
-implementation agent working under his direction. Individual hackathon entry: no other humans,
+The registered participant, sole human author, decision-maker and owner is **Adeniji Elijah Adetomiwa**
+(GitHub @DataGuy-Eterniti). You are the implementation agent working under the participant's direction. Individual hackathon entry: no other humans,
 no other agents committing.
 
 ## Hard rules
@@ -32,6 +32,11 @@ no other agents committing.
 10. README.md layout is fixed. Only edit content between the marker pairs <!-- COMMANDS:START/END -->,
     <!-- SCENARIOS:START/END -->, <!-- STATUS:START/END --> and <!-- DEMO:START/END -->. Tick a status or
     scenario box (⬜→✅) only when a test proves it. Never remove the AI disclosure or open-source sections.
+    Exception (participant approved, 18 Dec, M5 ticket): an "Acknowledgements" section sits directly above the
+    final "---" footer, and the footer reads "Built by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti)".
+11. Event/organiser logos live only in `docs/assets/event/` (Kwara AI Summit, Ilorin Innovation Hub) and are
+    used only to credit the hackathon. Never add government or agency seals/logos anywhere (PRD: no official
+    seals implying endorsement).
 
 ## Architecture (decided — updated by participant 18 Dec 13:30 for single-process hosting)
 
@@ -90,6 +95,25 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - The verdict is submitted via the `generate_report` tool and stored with a `deterministic_check` and
   `agrees_with_deterministic_check` flag; the model's verdict never overrides the deterministic assessment.
 - Tests never spend credit: `conftest.py` blanks `OPENROUTER_API_KEY`; `pytest.ini` deselects `-m live`.
+
+## Resolution, recovery, cases, audit (built in M5 + M7)
+
+- Policy: `backend/security/policy.py` `evaluate_reconciliation` (pure). Uses only reads recorded in the
+  investigation's `ToolContext.reads` (< 5 min). The FRSC write happens in the tool only after ALLOW, with
+  `SANDBOX_SERVICE_TOKEN` (generated per process at startup if unset). DENY and ALLOW are both audited.
+- Cases close (RESOLVED) only inside `reverify_records` when payment is CONFIRMED on both sides. Bridger's
+  tracked stage (`backend/workflows/licence.py`) may advance to "BIOMETRIC_CAPTURE — awaiting FRSC"; FRSC's own
+  stage is never changed and no licence is ever marked issued.
+- Recovery: `backend/recovery/queue.py` (retry_jobs, backoff `RETRY_BACKOFF_S` 2,4,8; worker polls
+  `RETRY_POLL_S` in the lifespan). Success resumes the investigation with the labelled
+  "DETERMINISTIC CONTINUATION after automatic retry — not AI inference". Exhausted → TECHNICAL_EXCEPTION case.
+- LLM safeguards (system, labelled): mandatory reverify after a write the model did not reverify; queue a
+  retry if an agency was unavailable and the model did not.
+- Audit: `audit_events` append-only (no UPDATE/DELETE code; SQLite triggers abort them).
+- Roles (SANDBOX AUTH, header `X-Bridger-Role: citizen|officer|admin`): citizen → only
+  `GET /api/citizen/applications/{id}`; officer/admin → investigations, cases, authorisations, audit,
+  `/api/agencies/health`, `/api/metrics`, `POST /api/demo/reset` (10 s rate limit; clears bridger.db; keeps
+  `data/llm_usage.db`, which holds the LLM cap/budget counters). `POST /api/officer/records/modify` is always 403.
 
 ## Deployment (participant decision, 18 Dec 13:30)
 
@@ -208,6 +232,7 @@ python -m scripts.reset_demo                           # reseed sandbox + clear 
 python -m pytest -q                                    # tests
 
 python -m scripts.run_investigation DRV-DEMO-001 [--mode deterministic] [--save results\x.txt]
+# API calls need -H "X-Bridger-Role: officer" (citizen | officer | admin; sandbox auth only)
 python -m pytest -m live -q                            # one real OpenRouter investigation (spends credit)
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)

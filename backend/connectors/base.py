@@ -5,6 +5,7 @@ Rules (CLAUDE.md): unavailable is never invalid; bad JSON or schema is MALFORMED
   404                               -> NOT_FOUND
   timeout, connection error, 5xx    -> UNAVAILABLE
   bad JSON, bad schema, other 4xx   -> MALFORMED
+  403/409 on a write (reject_statuses) -> REJECTED  (the agency refused; never retried)
 """
 
 from __future__ import annotations
@@ -43,7 +44,9 @@ class BaseAdapter:
         self.client = client
         self.timeout_s = timeout_s
 
-    async def _fetch(self, path: str, params: dict[str, str] | None, parse: Callable[[Any], Any]) -> AgencyResult:
+    async def _fetch(self, path: str, params: dict[str, str] | None, parse: Callable[[Any], Any], *,
+                     method: str = "GET", json: Any = None, headers: dict[str, str] | None = None,
+                     reject_statuses: tuple[int, ...] = ()) -> AgencyResult:
         url = f"{self.base_url}/{self.prefix}{path}"
         start = time.perf_counter()
 
@@ -58,7 +61,7 @@ class BaseAdapter:
 
         try:
             # wait_for enforces the timeout even on transports that ignore httpx timeouts (ASGI in tests).
-            response = await asyncio.wait_for(self._get(url, params), timeout=self.timeout_s)
+            response = await asyncio.wait_for(self._send(method, url, params, json, headers), timeout=self.timeout_s)
         except (asyncio.TimeoutError, httpx.TimeoutException):
             return result(Outcome.UNAVAILABLE, error=f"timeout after {self.timeout_s:g}s")
         except httpx.HTTPError as exc:
@@ -68,6 +71,12 @@ class BaseAdapter:
             return result(Outcome.NOT_FOUND, error="record not found")
         if response.status_code >= 500:
             return result(Outcome.UNAVAILABLE, error=f"HTTP {response.status_code}")
+        if response.status_code in reject_statuses:
+            try:
+                code = response.json().get("error") or ""
+            except ValueError:
+                code = ""
+            return result(Outcome.REJECTED, error=f"HTTP {response.status_code} {code}".strip())
         if response.status_code >= 400:
             return result(Outcome.MALFORMED, error=f"unexpected HTTP {response.status_code}")
 
@@ -83,8 +92,20 @@ class BaseAdapter:
             return result(Outcome.NOT_FOUND, error="no matching records", env=env)
         return result(Outcome.OK, data=data, env=env)
 
-    async def _get(self, url: str, params: dict[str, str] | None) -> httpx.Response:
+    async def _send(self, method: str, url: str, params: dict[str, str] | None, json: Any,
+                    headers: dict[str, str] | None) -> httpx.Response:
+        kwargs: dict[str, Any] = {"params": params, "headers": headers}
+        if json is not None:
+            kwargs["json"] = json
         if self.client is not None:
-            return await self.client.get(url, params=params, timeout=self.timeout_s)
+            return await self.client.request(method, url, timeout=self.timeout_s, **kwargs)
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-            return await client.get(url, params=params)
+            return await client.request(method, url, **kwargs)
+
+    async def health(self) -> AgencyResult:
+        """Probe the agency's health endpoint (does not consume counted faults)."""
+        return await self._fetch("/health", None, lambda d: d if isinstance(d, dict) else _bad())
+
+
+def _bad() -> Any:
+    raise TypeError("expected an object")

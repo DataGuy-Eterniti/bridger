@@ -47,7 +47,7 @@ def assess_application(payment: PaymentComparison, inspection: InspectionCheck,
         return Assessment(status="UNKNOWN", blocking_agency=agency,
                           recommended_action=f"Retry {agency} later; do not treat as invalid. "
                                              f"Open a technical case if it stays unavailable.",
-                          case_category="TECHNICAL_OUTAGE")
+                          case_category="TECHNICAL_EXCEPTION")
     if payment.status == "CONFLICT":
         owner = CONFLICT_OWNER.get(payment.conflict_type or "", "FRSC")
         return Assessment(status="CONFLICT", blocking_agency=owner, conflict_type=payment.conflict_type,
@@ -60,7 +60,7 @@ def assess_application(payment: PaymentComparison, inspection: InspectionCheck,
     if inspection.status == "UNKNOWN":
         return Assessment(status="UNKNOWN", blocking_agency="VIO",
                           recommended_action="Retry VIO later; do not treat as invalid.",
-                          case_category="TECHNICAL_OUTAGE")
+                          case_category="TECHNICAL_EXCEPTION")
     if payment.status == "PENDING_SYNC":
         return Assessment(status="PENDING_SYNC", blocking_agency="FRSC",
                           recommended_action="Payment confirmed at KW-IRS with exact match; FRSC payment "

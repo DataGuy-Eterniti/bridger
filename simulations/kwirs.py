@@ -10,7 +10,7 @@ import json
 
 from fastapi import APIRouter, Query
 
-from .common import apply_fault, connect, envelope, not_found, seed_dir
+from .common import health as _health, apply_fault, connect, envelope, not_found, seed_dir
 
 AGENCY = "kwirs"
 router = APIRouter(prefix="/kwirs", tags=["KW-IRS sandbox"])
@@ -68,3 +68,8 @@ async def list_payments(application_id: str = Query(...)):
     if (fault := await apply_fault(AGENCY, application_id)) is not None:
         return fault
     return envelope(AGENCY, application_id, _rows("application_id", application_id))
+
+
+@router.get("/health")
+async def health():
+    return _health(AGENCY)

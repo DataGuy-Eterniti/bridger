@@ -48,3 +48,22 @@ async def test_profiles_armed_on_startup_even_when_db_not_empty(http):
     async with lifespan(app):
         pass
     assert (await http.get("/sim/frsc/applications/DRV-DEMO-008")).status_code == 503
+
+
+async def test_missing_service_token_gets_ephemeral_one_and_sync_works(http, monkeypatch):
+    from backend.app import app, lifespan
+    from tests.helpers import run
+    monkeypatch.delenv("SANDBOX_SERVICE_TOKEN", raising=False)
+    async with lifespan(app):
+        import os
+        assert len(os.environ["SANDBOX_SERVICE_TOKEN"]) >= 32
+        inv, _ = await run("DRV-DEMO-001", requested="deterministic")
+    assert inv["verdict"]["status"] == "RESOLVED"
+
+
+async def test_configured_service_token_is_kept(monkeypatch):
+    from backend.app import ensure_service_token
+    monkeypatch.setenv("SANDBOX_SERVICE_TOKEN", "configured")
+    assert ensure_service_token() is False
+    import os
+    assert os.environ["SANDBOX_SERVICE_TOKEN"] == "configured"

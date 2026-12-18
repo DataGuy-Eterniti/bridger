@@ -76,3 +76,26 @@ def agent_mode() -> str:
 
 def http_referer() -> str:
     return f"http://localhost:{port()}"
+
+
+# ------------------------------------------------------------------ policy / recovery / sandbox auth
+
+EVIDENCE_MAX_AGE_S = 300  # policy: reads must be < 5 min old and from this investigation
+
+
+def service_token() -> str:
+    """Token Bridger presents to the FRSC sandbox for the one permitted write. Never logged."""
+    return _env("SANDBOX_SERVICE_TOKEN")
+
+
+def retry_backoff() -> tuple[float, ...]:
+    raw = _env("RETRY_BACKOFF_S", "2,4,8")
+    return tuple(float(x) for x in raw.split(",") if x.strip())
+
+
+def retry_poll_s() -> float:
+    return float(_env("RETRY_POLL_S", "1"))
+
+
+def demo_reset_min_interval_s() -> float:
+    return float(_env("DEMO_RESET_MIN_INTERVAL_S", "10"))

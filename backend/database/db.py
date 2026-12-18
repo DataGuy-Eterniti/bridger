@@ -1,7 +1,9 @@
 """Bridger operational database (data/bridger.db). Not an agency registry.
 
-Tables: investigations, investigation_events, cases (minimal until M7).
-No chain-of-thought is stored: events hold tool names, args, outcomes and one-line summaries.
+Tables: investigations, investigation_events, cases, case_history, authorisations, audit_events,
+retry_jobs, workflow_state. audit_events is append-only: there is no update/delete code path, and
+SQLite triggers abort any UPDATE or DELETE. No chain-of-thought is stored anywhere.
+LLM usage guards live in a separate ledger (usage.py) so a demo reset cannot clear them.
 """
 
 from __future__ import annotations
@@ -9,6 +11,7 @@ from __future__ import annotations
 import json
 import secrets
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -17,11 +20,16 @@ from typing import Any
 
 from backend import config
 
+from . import usage
+
+ACTIVE_CASE_STATUSES = ("OPEN", "AUTO_RESOLVING", "ESCALATED")
+CASE_STATUSES = ACTIVE_CASE_STATUSES + ("RESOLVED",)
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS investigations (
     id TEXT PRIMARY KEY,
     application_id TEXT NOT NULL,
-    status TEXT NOT NULL,              -- RUNNING | COMPLETED | INCOMPLETE | FAILED | INTERRUPTED
+    status TEXT NOT NULL,              -- RUNNING | WAITING_RETRY | COMPLETED | INCOMPLETE | FAILED | INTERRUPTED
     requested_mode TEXT NOT NULL,      -- llm | deterministic
     mode TEXT NOT NULL,                -- LLM | DETERMINISTIC_FALLBACK
     llm_attempted INTEGER NOT NULL DEFAULT 0,
@@ -43,7 +51,7 @@ CREATE TABLE IF NOT EXISTS investigation_events (
     seq INTEGER NOT NULL,
     type TEXT NOT NULL,                -- MODEL_TURN | TOOL_CALL | TOOL_RESULT | DECISION | ERROR
     tool TEXT,
-    args TEXT,                         -- JSON
+    args TEXT,
     outcome TEXT,
     summary TEXT,
     latency_ms INTEGER,
@@ -58,16 +66,85 @@ CREATE TABLE IF NOT EXISTS cases (
     application_id TEXT NOT NULL,
     category TEXT NOT NULL,
     assigned_agency TEXT NOT NULL,
-    status TEXT NOT NULL,              -- OPEN | CLOSED
+    status TEXT NOT NULL,              -- OPEN | AUTO_RESOLVING | RESOLVED | ESCALATED
     summary TEXT NOT NULL,
     evidence_refs TEXT NOT NULL,       -- JSON list
     investigation_id TEXT,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    updated_at TEXT,
+    resolved_at TEXT,
+    resolved_by TEXT                   -- agent | system | officer
+);
+CREATE TABLE IF NOT EXISTS case_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id TEXT NOT NULL REFERENCES cases(id),
+    at TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    from_status TEXT,
+    to_status TEXT NOT NULL,
+    note TEXT
+);
+CREATE TABLE IF NOT EXISTS authorisations (
+    id TEXT PRIMARY KEY,
+    application_id TEXT NOT NULL,
+    case_id TEXT,
+    action TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    status TEXT NOT NULL,              -- PENDING | APPROVED | DENIED
+    requested_by TEXT NOT NULL,
+    investigation_id TEXT,
+    decided_by TEXT,
+    decision_note TEXT,
+    created_at TEXT NOT NULL,
+    decided_at TEXT
+);
+CREATE TABLE IF NOT EXISTS audit_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    actor TEXT NOT NULL,               -- agent | officer | admin | citizen | system
+    action TEXT NOT NULL,
+    resource TEXT NOT NULL,
+    outcome TEXT NOT NULL,
+    policy_reasons TEXT,               -- JSON list
+    investigation_id TEXT,
+    detail TEXT
+);
+CREATE TRIGGER IF NOT EXISTS audit_events_no_update BEFORE UPDATE ON audit_events
+BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS audit_events_no_delete BEFORE DELETE ON audit_events
+BEGIN SELECT RAISE(ABORT, 'audit_events is append-only'); END;
+CREATE TABLE IF NOT EXISTS retry_jobs (
+    id TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,         -- investigation|agency|method|path
+    investigation_id TEXT NOT NULL,
+    application_id TEXT NOT NULL,
+    agency TEXT NOT NULL,
+    method TEXT NOT NULL,
+    path TEXT NOT NULL,
+    status TEXT NOT NULL,              -- PENDING | RUNNING | SUCCEEDED | FAILED
+    attempts INTEGER NOT NULL DEFAULT 0,
+    max_attempts INTEGER NOT NULL,
+    next_attempt_at REAL NOT NULL,     -- unix seconds
+    last_error TEXT,
+    requested_by TEXT NOT NULL,        -- agent | system
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS workflow_state (
+    application_id TEXT PRIMARY KEY,
+    tracked_stage TEXT NOT NULL,
+    investigation_id TEXT,
+    updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_events_inv ON investigation_events (investigation_id, seq);
 CREATE INDEX IF NOT EXISTS idx_cases_app ON cases (application_id, category, status);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_case ON cases (application_id, category)
+    WHERE status IN ('OPEN', 'AUTO_RESOLVING', 'ESCALATED');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_active_job ON retry_jobs (fingerprint) WHERE status IN ('PENDING', 'RUNNING');
+CREATE INDEX IF NOT EXISTS idx_jobs_due ON retry_jobs (status, next_attempt_at);
 """
 
+_MIGRATIONS = {"cases": {"updated_at": "TEXT", "resolved_at": "TEXT", "resolved_by": "TEXT"}}
 _initialised: set[Path] = set()
 
 
@@ -79,6 +156,17 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Add columns introduced after M4 to an existing dev database."""
+    for table, cols in _MIGRATIONS.items():
+        existing = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        if not existing:
+            continue
+        for col, kind in cols.items():
+            if col not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
+
+
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     path = db_path()
@@ -86,8 +174,12 @@ def connect() -> Iterator[sqlite3.Connection]:
     conn.row_factory = sqlite3.Row
     try:
         if path not in _initialised:
+            _migrate(conn)
             conn.executescript(SCHEMA)
             _initialised.add(path)
+            usage.backfill([tuple(r) for r in conn.execute(  # pre-ledger LLM runs still count towards the cap
+                "SELECT id, started_at, model, prompt_tokens, completion_tokens, cost_usd FROM investigations "
+                "WHERE llm_attempted = 1").fetchall()])
         yield conn
         conn.commit()
     except Exception:
@@ -97,8 +189,21 @@ def connect() -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def reset_database() -> None:
+    """Demo reset: delete bridger.db (the LLM usage ledger is a separate file and is kept)."""
+    path = db_path()
+    _initialised.discard(path)
+    for p in (path, path.with_name(path.name + "-journal")):
+        if p.exists():
+            p.unlink()
+
+
 def new_id(prefix: str) -> str:
     return f"{prefix}-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(3).upper()}"
+
+
+def _loads(value: str | None, default: Any = None) -> Any:
+    return json.loads(value) if value else default
 
 
 # ------------------------------------------------------------ investigations
@@ -112,12 +217,14 @@ def create_investigation(application_id: str, requested_mode: str, mode: str, ll
             "fallback_reason, started_at) VALUES (?, ?, 'RUNNING', ?, ?, ?, ?, ?, ?)",
             (inv_id, application_id, requested_mode, mode, int(llm_attempted), model, fallback_reason, now_iso()),
         )
+    if llm_attempted:
+        usage.record_llm_investigation(inv_id, model)
     return inv_id
 
 
 def update_investigation(inv_id: str, **fields: Any) -> None:
     if "verdict" in fields and fields["verdict"] is not None:
-        fields["verdict"] = json.dumps(fields["verdict"])
+        fields["verdict"] = json.dumps(fields["verdict"], default=str)
     cols = ", ".join(f"{k} = ?" for k in fields)
     with connect() as conn:
         conn.execute(f"UPDATE investigations SET {cols} WHERE id = ?", (*fields.values(), inv_id))
@@ -131,6 +238,7 @@ def add_usage(inv_id: str, prompt_tokens: int, completion_tokens: int, cost: flo
             "model_turns = model_turns + 1 WHERE id = ?",
             (prompt_tokens, completion_tokens, cost, cost, inv_id),
         )
+    usage.add_tokens(inv_id, prompt_tokens, completion_tokens, cost)
 
 
 def increment_tool_calls(inv_id: str) -> None:
@@ -138,19 +246,36 @@ def increment_tool_calls(inv_id: str) -> None:
         conn.execute("UPDATE investigations SET tool_calls = tool_calls + 1 WHERE id = ?", (inv_id,))
 
 
-def get_investigation(inv_id: str) -> dict[str, Any] | None:
-    with connect() as conn:
-        row = conn.execute("SELECT * FROM investigations WHERE id = ?", (inv_id,)).fetchone()
+def _inv_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
     if row is None:
         return None
     out = dict(row)
-    out["verdict"] = json.loads(out["verdict"]) if out["verdict"] else None
+    out["verdict"] = _loads(out["verdict"])
     out["llm_attempted"] = bool(out["llm_attempted"])
     return out
 
 
+def get_investigation(inv_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        return _inv_row(conn.execute("SELECT * FROM investigations WHERE id = ?", (inv_id,)).fetchone())
+
+
+def list_investigations(limit: int = 50, application_id: str | None = None) -> list[dict[str, Any]]:
+    sql, args = "SELECT * FROM investigations", []
+    if application_id:
+        sql, args = sql + " WHERE application_id = ?", [application_id]
+    with connect() as conn:
+        rows = conn.execute(sql + " ORDER BY started_at DESC LIMIT ?", (*args, limit)).fetchall()
+    return [_inv_row(r) for r in rows]
+
+
+def latest_investigation(application_id: str) -> dict[str, Any] | None:
+    found = list_investigations(1, application_id)
+    return found[0] if found else None
+
+
 def mark_interrupted() -> int:
-    """On startup: runs left RUNNING by a previous process can never finish."""
+    """On startup: runs left RUNNING by a previous process can never finish (WAITING_RETRY ones resume)."""
     with connect() as conn:
         cur = conn.execute("UPDATE investigations SET status = 'INTERRUPTED', finished_at = ? WHERE status = 'RUNNING'",
                            (now_iso(),))
@@ -158,14 +283,11 @@ def mark_interrupted() -> int:
 
 
 def count_llm_investigations() -> int:
-    with connect() as conn:
-        return conn.execute("SELECT COUNT(*) FROM investigations WHERE llm_attempted = 1").fetchone()[0]
+    return usage.llm_investigations()
 
 
 def total_tokens() -> int:
-    with connect() as conn:
-        return conn.execute(
-            "SELECT COALESCE(SUM(prompt_tokens + completion_tokens), 0) FROM investigations").fetchone()[0]
+    return int(usage.totals()["total_tokens"])
 
 
 # ------------------------------------------------------------ events
@@ -183,6 +305,12 @@ def add_event(inv_id: str, seq: int, type_: str, *, tool: str | None = None, arg
         )
 
 
+def max_seq(inv_id: str) -> int:
+    with connect() as conn:
+        return conn.execute("SELECT COALESCE(MAX(seq), 0) FROM investigation_events WHERE investigation_id = ?",
+                            (inv_id,)).fetchone()[0]
+
+
 def list_events(inv_id: str, after: int = 0) -> list[dict[str, Any]]:
     with connect() as conn:
         rows = conn.execute(
@@ -193,37 +321,274 @@ def list_events(inv_id: str, after: int = 0) -> list[dict[str, Any]]:
     events = []
     for r in rows:
         e = dict(r)
-        e["args"] = json.loads(e["args"]) if e["args"] else None
+        e["args"] = _loads(e["args"])
         events.append(e)
     return events
 
 
-# ------------------------------------------------------------ cases (minimal; full logic in M7)
+# ------------------------------------------------------------ audit (append-only)
+
+def audit(actor: str, action: str, resource: str, outcome: str, *, policy_reasons: list[str] | None = None,
+          investigation_id: str | None = None, detail: str | None = None) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO audit_events (created_at, actor, action, resource, outcome, policy_reasons, investigation_id, "
+            "detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (now_iso(), actor, action, resource, outcome,
+             json.dumps(policy_reasons) if policy_reasons is not None else None, investigation_id,
+             (detail or "")[:500] or None),
+        )
+
+
+def list_audit(after_id: int = 0, limit: int = 200, action: str | None = None,
+               investigation_id: str | None = None) -> list[dict[str, Any]]:
+    sql, args = "SELECT * FROM audit_events WHERE id > ?", [after_id]
+    if action:
+        sql, args = sql + " AND action = ?", [*args, action]
+    if investigation_id:
+        sql, args = sql + " AND investigation_id = ?", [*args, investigation_id]
+    with connect() as conn:
+        rows = conn.execute(sql + " ORDER BY id LIMIT ?", (*args, limit)).fetchall()
+    out = []
+    for r in rows:
+        e = dict(r)
+        e["policy_reasons"] = _loads(e["policy_reasons"])
+        out.append(e)
+    return out
+
+
+# ------------------------------------------------------------ cases
+
+def _case_row(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    if row is None:
+        return None
+    case = dict(row)
+    case["evidence_refs"] = _loads(case["evidence_refs"], [])
+    return case
+
+
+def _history(conn: sqlite3.Connection, case_id: str, actor: str, from_status: str | None, to_status: str,
+             note: str) -> None:
+    conn.execute("INSERT INTO case_history (case_id, at, actor, from_status, to_status, note) VALUES (?, ?, ?, ?, ?, ?)",
+                 (case_id, now_iso(), actor, from_status, to_status, note[:300]))
+
 
 def create_or_reuse_case(application_id: str, category: str, assigned_agency: str, summary: str,
-                         evidence_refs: list[str], investigation_id: str | None) -> tuple[dict[str, Any], bool]:
-    """Return (case, reused). An OPEN case with the same application + category is reused (S10)."""
+                         evidence_refs: list[str], investigation_id: str | None, actor: str = "system",
+                         status: str = "OPEN") -> tuple[dict[str, Any], bool]:
+    """Return (case, reused). One ACTIVE case per (application, category) (S10), enforced by a unique index."""
     with connect() as conn:
+        placeholders = ",".join("?" * len(ACTIVE_CASE_STATUSES))
         row = conn.execute(
-            "SELECT * FROM cases WHERE application_id = ? AND category = ? AND status = 'OPEN'",
-            (application_id, category),
+            f"SELECT * FROM cases WHERE application_id = ? AND category = ? AND status IN ({placeholders})",
+            (application_id, category, *ACTIVE_CASE_STATUSES),
         ).fetchone()
         if row is not None:
-            case = dict(row)
-            case["evidence_refs"] = json.loads(case["evidence_refs"])
+            case = _case_row(row)
+            new_refs = [r for r in evidence_refs if r not in case["evidence_refs"]]
+            if new_refs:
+                case["evidence_refs"] += new_refs
+                conn.execute("UPDATE cases SET evidence_refs = ?, updated_at = ? WHERE id = ?",
+                             (json.dumps(case["evidence_refs"]), now_iso(), case["id"]))
             return case, True
-        case = {
-            "id": new_id("CASE"), "application_id": application_id, "category": category,
-            "assigned_agency": assigned_agency, "status": "OPEN", "summary": summary,
-            "evidence_refs": evidence_refs, "investigation_id": investigation_id, "created_at": now_iso(),
-        }
+        at = now_iso()
+        case = {"id": new_id("CASE"), "application_id": application_id, "category": category,
+                "assigned_agency": assigned_agency, "status": status, "summary": summary,
+                "evidence_refs": evidence_refs, "investigation_id": investigation_id, "created_at": at,
+                "updated_at": at, "resolved_at": None, "resolved_by": None}
         conn.execute(
             "INSERT INTO cases (id, application_id, category, assigned_agency, status, summary, evidence_refs, "
-            "investigation_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (case["id"], application_id, category, assigned_agency, "OPEN", summary, json.dumps(evidence_refs),
-             investigation_id, case["created_at"]),
+            "investigation_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (case["id"], application_id, category, assigned_agency, status, summary, json.dumps(evidence_refs),
+             investigation_id, at, at),
         )
+        _history(conn, case["id"], actor, None, status, f"Opened: {summary}")
     return case, False
+
+
+def get_case(case_id: str, with_history: bool = False) -> dict[str, Any] | None:
+    with connect() as conn:
+        case = _case_row(conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone())
+        if case and with_history:
+            case["history"] = [dict(r) for r in conn.execute(
+                "SELECT at, actor, from_status, to_status, note FROM case_history WHERE case_id = ? ORDER BY id",
+                (case_id,)).fetchall()]
+            case["authorisations"] = [dict(r) for r in conn.execute(
+                "SELECT * FROM authorisations WHERE case_id = ? ORDER BY created_at", (case_id,)).fetchall()]
+    return case
+
+
+def list_cases(status: str | None = None, application_id: str | None = None, limit: int = 200) -> list[dict]:
+    sql, args = "SELECT * FROM cases WHERE 1=1", []
+    if status:
+        sql, args = sql + " AND status = ?", [*args, status]
+    if application_id:
+        sql, args = sql + " AND application_id = ?", [*args, application_id]
+    with connect() as conn:
+        rows = conn.execute(sql + " ORDER BY created_at DESC LIMIT ?", (*args, limit)).fetchall()
+    return [_case_row(r) for r in rows]
+
+
+def active_cases(application_id: str) -> list[dict[str, Any]]:
+    return [c for c in list_cases(application_id=application_id) if c["status"] in ACTIVE_CASE_STATUSES]
+
+
+def update_case(case_id: str, *, actor: str, note: str, status: str | None = None,
+                assigned_agency: str | None = None, resolved_by: str | None = None) -> dict[str, Any]:
+    if status is not None and status not in CASE_STATUSES:
+        raise ValueError(f"invalid case status {status}")
+    with connect() as conn:
+        case = _case_row(conn.execute("SELECT * FROM cases WHERE id = ?", (case_id,)).fetchone())
+        if case is None:
+            raise KeyError(case_id)
+        new_status = status or case["status"]
+        at = now_iso()
+        conn.execute(
+            "UPDATE cases SET status = ?, assigned_agency = ?, updated_at = ?, resolved_at = ?, resolved_by = ? "
+            "WHERE id = ?",
+            (new_status, assigned_agency or case["assigned_agency"], at,
+             at if new_status == "RESOLVED" else case["resolved_at"],
+             resolved_by if new_status == "RESOLVED" else case["resolved_by"], case_id),
+        )
+        _history(conn, case_id, actor, case["status"], new_status, note)
+    return get_case(case_id)
+
+
+# ------------------------------------------------------------ authorisations
+
+def create_authorisation(application_id: str, case_id: str | None, action: str, reason: str, requested_by: str,
+                         investigation_id: str | None) -> dict[str, Any]:
+    auth = {"id": new_id("AUTH"), "application_id": application_id, "case_id": case_id, "action": action,
+            "reason": reason, "status": "PENDING", "requested_by": requested_by,
+            "investigation_id": investigation_id, "created_at": now_iso()}
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO authorisations (id, application_id, case_id, action, reason, status, requested_by, "
+            "investigation_id, created_at) VALUES (?, ?, ?, ?, ?, 'PENDING', ?, ?, ?)",
+            (auth["id"], application_id, case_id, action, reason, requested_by, investigation_id, auth["created_at"]),
+        )
+    return auth
+
+
+def get_authorisation(auth_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM authorisations WHERE id = ?", (auth_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_authorisations(status: str | None = None) -> list[dict[str, Any]]:
+    sql, args = "SELECT * FROM authorisations", []
+    if status:
+        sql, args = sql + " WHERE status = ?", [status]
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(sql + " ORDER BY created_at DESC", args).fetchall()]
+
+
+def decide_authorisation(auth_id: str, approve: bool, decided_by: str, note: str) -> dict[str, Any] | None:
+    """PENDING -> APPROVED|DENIED once. Returns None if not found or already decided."""
+    with connect() as conn:
+        cur = conn.execute(
+            "UPDATE authorisations SET status = ?, decided_by = ?, decision_note = ?, decided_at = ? "
+            "WHERE id = ? AND status = 'PENDING'",
+            ("APPROVED" if approve else "DENIED", decided_by, note[:300], now_iso(), auth_id),
+        )
+        if cur.rowcount != 1:
+            return None
+    return get_authorisation(auth_id)
+
+
+# ------------------------------------------------------------ retry jobs
+
+def enqueue_job(investigation_id: str, application_id: str, agency: str, method: str, path: str,
+                requested_by: str, first_delay_s: float, max_attempts: int) -> tuple[dict[str, Any], bool]:
+    """Return (job, reused). The fingerprint is unique while the job is PENDING or RUNNING."""
+    fingerprint = f"{investigation_id}|{agency}|{method}|{path}"
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM retry_jobs WHERE fingerprint = ? AND status IN ('PENDING', 'RUNNING')",
+                           (fingerprint,)).fetchone()
+        if row is not None:
+            return dict(row), True
+        at = now_iso()
+        job = {"id": new_id("JOB"), "fingerprint": fingerprint, "investigation_id": investigation_id,
+               "application_id": application_id, "agency": agency, "method": method, "path": path,
+               "status": "PENDING", "attempts": 0, "max_attempts": max_attempts,
+               "next_attempt_at": time.time() + first_delay_s, "last_error": None, "requested_by": requested_by,
+               "created_at": at, "updated_at": at}
+        conn.execute(
+            "INSERT INTO retry_jobs (id, fingerprint, investigation_id, application_id, agency, method, path, status, "
+            "attempts, max_attempts, next_attempt_at, requested_by, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', 0, ?, ?, ?, ?, ?)",
+            (job["id"], fingerprint, investigation_id, application_id, agency, method, path, max_attempts,
+             job["next_attempt_at"], requested_by, at, at),
+        )
+    return job, False
+
+
+def claim_due_jobs(now: float, limit: int = 10) -> list[dict[str, Any]]:
+    """Atomically claim due PENDING jobs whose investigation is not still RUNNING."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT j.* FROM retry_jobs j LEFT JOIN investigations i ON i.id = j.investigation_id "
+            "WHERE j.status = 'PENDING' AND j.next_attempt_at <= ? AND COALESCE(i.status, '') != 'RUNNING' "
+            "ORDER BY j.next_attempt_at LIMIT ?", (now, limit)).fetchall()
+        claimed = []
+        for r in rows:
+            cur = conn.execute("UPDATE retry_jobs SET status = 'RUNNING', updated_at = ? WHERE id = ? AND "
+                               "status = 'PENDING'", (now_iso(), r["id"]))
+            if cur.rowcount == 1:
+                claimed.append({**dict(r), "status": "RUNNING"})
+    return claimed
+
+
+def finish_job(job_id: str, *, succeeded: bool, attempts: int, error: str | None = None,
+               next_attempt_at: float | None = None) -> None:
+    """succeeded -> SUCCEEDED; failed with next_attempt_at -> PENDING again; failed without -> FAILED."""
+    status = "SUCCEEDED" if succeeded else ("PENDING" if next_attempt_at is not None else "FAILED")
+    with connect() as conn:
+        conn.execute(
+            "UPDATE retry_jobs SET status = ?, attempts = ?, last_error = ?, next_attempt_at = COALESCE(?, "
+            "next_attempt_at), updated_at = ? WHERE id = ?",
+            (status, attempts, error, next_attempt_at, now_iso(), job_id),
+        )
+
+
+def requeue_running_jobs() -> int:
+    """Startup: jobs left RUNNING by a dead process go back to PENDING (attempt not counted)."""
+    with connect() as conn:
+        return conn.execute("UPDATE retry_jobs SET status = 'PENDING', updated_at = ? WHERE status = 'RUNNING'",
+                            (now_iso(),)).rowcount
+
+
+def list_jobs(investigation_id: str | None = None, status: str | None = None) -> list[dict[str, Any]]:
+    sql, args = "SELECT * FROM retry_jobs WHERE 1=1", []
+    if investigation_id:
+        sql, args = sql + " AND investigation_id = ?", [*args, investigation_id]
+    if status:
+        sql, args = sql + " AND status = ?", [*args, status]
+    with connect() as conn:
+        return [dict(r) for r in conn.execute(sql + " ORDER BY created_at", args).fetchall()]
+
+
+def active_jobs(investigation_id: str) -> list[dict[str, Any]]:
+    return [j for j in list_jobs(investigation_id) if j["status"] in ("PENDING", "RUNNING")]
+
+
+# ------------------------------------------------------------ workflow tracking
+
+def set_tracked_stage(application_id: str, stage: str, investigation_id: str | None) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO workflow_state (application_id, tracked_stage, investigation_id, updated_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(application_id) DO UPDATE SET tracked_stage = excluded.tracked_stage, "
+            "investigation_id = excluded.investigation_id, updated_at = excluded.updated_at",
+            (application_id, stage, investigation_id, now_iso()),
+        )
+
+
+def get_tracked_stage(application_id: str) -> dict[str, Any] | None:
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM workflow_state WHERE application_id = ?", (application_id,)).fetchone()
+    return dict(row) if row else None
 
 
 # ------------------------------------------------------------ metrics
@@ -233,18 +598,15 @@ def metrics() -> dict[str, Any]:
         def scalar(sql: str) -> Any:
             return conn.execute(sql).fetchone()[0]
 
-        by_status = dict(conn.execute("SELECT status, COUNT(*) FROM investigations GROUP BY status").fetchall())
-        by_mode = dict(conn.execute("SELECT mode, COUNT(*) FROM investigations GROUP BY mode").fetchall())
-        fallback_reasons = dict(conn.execute(
-            "SELECT fallback_reason, COUNT(*) FROM investigations WHERE fallback_reason IS NOT NULL "
-            "GROUP BY fallback_reason").fetchall())
-        return {
+        def grouped(sql: str) -> dict[str, int]:
+            return dict(conn.execute(sql).fetchall())
+
+        m = {
             "investigations_total": scalar("SELECT COUNT(*) FROM investigations"),
-            "investigations_by_status": by_status,
-            "investigations_by_mode": by_mode,
-            "fallback_reasons": fallback_reasons,
-            "llm_investigations_used": scalar("SELECT COUNT(*) FROM investigations WHERE llm_attempted = 1"),
-            "llm_investigations_cap": config.demo_max_llm_investigations(),
+            "investigations_by_status": grouped("SELECT status, COUNT(*) FROM investigations GROUP BY status"),
+            "investigations_by_mode": grouped("SELECT mode, COUNT(*) FROM investigations GROUP BY mode"),
+            "fallback_reasons": grouped("SELECT fallback_reason, COUNT(*) FROM investigations "
+                                        "WHERE fallback_reason IS NOT NULL GROUP BY fallback_reason"),
             "model_turns": scalar("SELECT COALESCE(SUM(model_turns), 0) FROM investigations"),
             "tool_calls": scalar("SELECT COUNT(*) FROM investigation_events WHERE type = 'TOOL_CALL'"),
             "unknown_tool_rejections": scalar(
@@ -252,9 +614,30 @@ def metrics() -> dict[str, Any]:
             "prompt_tokens": scalar("SELECT COALESCE(SUM(prompt_tokens), 0) FROM investigations"),
             "completion_tokens": scalar("SELECT COALESCE(SUM(completion_tokens), 0) FROM investigations"),
             "cost_usd": scalar("SELECT SUM(cost_usd) FROM investigations"),
-            "token_budget": config.token_budget(),
             "avg_duration_ms": scalar(
                 "SELECT CAST(AVG(duration_ms) AS INTEGER) FROM investigations WHERE duration_ms IS NOT NULL"),
-            "cases_open": scalar("SELECT COUNT(*) FROM cases WHERE status = 'OPEN'"),
             "cases_total": scalar("SELECT COUNT(*) FROM cases"),
+            "cases_by_status": grouped("SELECT status, COUNT(*) FROM cases GROUP BY status"),
+            "cases_by_category": grouped("SELECT category, COUNT(*) FROM cases GROUP BY category"),
+            "cases_open": scalar("SELECT COUNT(*) FROM cases WHERE status IN ('OPEN', 'AUTO_RESOLVING', 'ESCALATED')"),
+            "cases_resolved": scalar("SELECT COUNT(*) FROM cases WHERE status = 'RESOLVED'"),
+            "cases_escalated": scalar("SELECT COUNT(*) FROM cases WHERE status = 'ESCALATED'"),
+            "autonomous_resolutions": scalar(
+                "SELECT COUNT(*) FROM cases WHERE status = 'RESOLVED' AND resolved_by IN ('agent', 'system')"),
+            "policy_allow": scalar("SELECT COUNT(*) FROM audit_events WHERE action = 'POLICY_DECISION' "
+                                   "AND outcome = 'ALLOW'"),
+            "policy_deny": scalar("SELECT COUNT(*) FROM audit_events WHERE action = 'POLICY_DECISION' "
+                                  "AND outcome = 'DENY'"),
+            "security_rejections": scalar("SELECT COUNT(*) FROM audit_events WHERE action = 'SECURITY_REJECTION'"),
+            "retry_jobs_by_status": grouped("SELECT status, COUNT(*) FROM retry_jobs GROUP BY status"),
+            "retry_attempts": scalar("SELECT COALESCE(SUM(attempts), 0) FROM retry_jobs"),
+            "pending_authorisations": scalar("SELECT COUNT(*) FROM authorisations WHERE status = 'PENDING'"),
+            "audit_events": scalar("SELECT COUNT(*) FROM audit_events"),
         }
+    ledger = usage.totals()
+    m["llm_investigations_used"] = ledger["llm_investigations"]
+    m["llm_investigations_cap"] = config.demo_max_llm_investigations()
+    m["llm_tokens_all_time"] = ledger["total_tokens"]
+    m["llm_cost_usd_all_time"] = ledger["cost_usd"]
+    m["token_budget"] = config.token_budget()
+    return m

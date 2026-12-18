@@ -70,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--mode", choices=["llm", "deterministic"], default=None)
     parser.add_argument("--base-url", default=f"http://127.0.0.1:{config.port()}")
     parser.add_argument("--save", type=Path, default=None, help="Also write the timeline to this file")
-    parser.add_argument("--timeout", type=float, default=120)
+    parser.add_argument("--timeout", type=float, default=180)
     args = parser.parse_args(argv)
 
     out: list[str] = []
@@ -82,7 +82,8 @@ def main(argv: list[str] | None = None) -> int:
     body = {"application_id": args.application_id}
     if args.mode:
         body["mode"] = args.mode
-    with httpx.Client(base_url=args.base_url, timeout=30) as client:
+    # Sandbox auth: officer role header (see backend/security/roles.py).
+    with httpx.Client(base_url=args.base_url, timeout=30, headers={"X-Bridger-Role": "officer"}) as client:
         try:
             r = client.post("/api/investigations", json=body)
         except httpx.HTTPError as exc:
@@ -101,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
                 emit(format_event(e))
                 last = e["seq"]
             inv = client.get(f"/api/investigations/{inv_id}").json()
-            if inv["status"] != "RUNNING":
+            if inv["status"] not in ("RUNNING", "WAITING_RETRY"):
                 for e in client.get(f"/api/investigations/{inv_id}/events", params={"after": last}).json()["events"]:
                     emit(format_event(e))
                 break

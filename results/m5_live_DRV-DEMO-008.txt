@@ -1,0 +1,68 @@
+Started INV-20261218-A1F845 for DRV-DEMO-008: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1000 ms  tokens 4636/61  | Requested get_licence_application
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-008"})
+#04 TOOL_RESULT get_licence_application -> UNAVAILABLE (0 ms)  | FRSC application DRV-DEMO-008: UNAVAILABLE (HTTP 503)
+#05 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1203 ms  tokens 4785/202  | Requested retry_sync_request
+#06 TOOL_CALL   retry_sync_request({"agency":"FRSC","application_id":"DRV-DEMO-008"})
+#07 TOOL_RESULT retry_sync_request -> QUEUED (31 ms)  | Queued retry JOB-20261218-6BB1D2: FRSC GET /frsc/applications/DRV-DEMO-008
+#08 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1672 ms  tokens 5043/322  | Requested generate_report
+#09 TOOL_CALL   generate_report({"status":"UNKNOWN","blocking_agency":"FRSC","recommended_action":"Wait for the automatic FRSC retry (job JOB-2026121...)
+#10 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict UNKNOWN, blocking FRSC
+#11 TOOL_RESULT retry_sync_request -> RETRY_FAILED (3 ms)  | Automatic retry 1/3 FRSC GET /frsc/applications/DRV-DEMO-008: UNAVAILABLE (HTTP 503)
+#12 DECISION    RETRY_SCHEDULED  | Next FRSC retry in 4 s
+#13 TOOL_RESULT retry_sync_request -> RETRY_FAILED (2 ms)  | Automatic retry 2/3 FRSC GET /frsc/applications/DRV-DEMO-008: UNAVAILABLE (HTTP 503)
+#14 DECISION    RETRY_SCHEDULED  | Next FRSC retry in 8 s
+#15 TOOL_RESULT retry_sync_request -> RETRY_FAILED (10 ms)  | Automatic retry 3/3 FRSC GET /frsc/applications/DRV-DEMO-008: UNAVAILABLE (HTTP 503)
+#16 ERROR       RETRY_EXHAUSTED  | FRSC still UNAVAILABLE after 3 automatic retries
+#17 DECISION    TECHNICAL_EXCEPTION  | Technical exception case CASE-20261218-B8AD73 escalated to FRSC; record state UNAVAILABLE (unknown, never invalid)
+
+Investigation INV-20261218-A1F845  application DRV-DEMO-008
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 4532 ms   model turns 3   tool calls 3
+Tokens:   prompt 14464  completion 585  total 15049  cost_usd 0.001739
+Verdict:
+  status             UNKNOWN
+  blocking_agency    FRSC
+  recommended_action FRSC unavailable after automatic retries; technical exception case CASE-20261218-B8AD73 escalated to FRSC. Re-run once the agency recovers.
+  evidence_refs      JOB-20261218-6BB1D2
+  case_id            CASE-20261218-B8AD73
+  summary            Investigation of DRV-DEMO-008 could not proceed: FRSC returned UNAVAILABLE (HTTP 503) for the application overview. Status is UNKNOWN, not invalid; no writes or cases were made.
+  deterministic check UNKNOWN / FRSC  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "UNKNOWN",
+  "blocking_agency": "FRSC",
+  "recommended_action": "FRSC unavailable after automatic retries; technical exception case CASE-20261218-B8AD73 escalated to FRSC. Re-run once the agency recovers.",
+  "evidence_refs": [
+    "JOB-20261218-6BB1D2"
+  ],
+  "summary": "Investigation of DRV-DEMO-008 could not proceed: FRSC returned UNAVAILABLE (HTTP 503) for the application overview. Status is UNKNOWN, not invalid; no writes or cases were made.",
+  "application_id": "DRV-DEMO-008",
+  "case_id": "CASE-20261218-B8AD73",
+  "reconciliation_applied": false,
+  "reverified": false,
+  "retry_jobs": [
+    "JOB-20261218-6BB1D2"
+  ],
+  "bridger_tracked_stage": null,
+  "deterministic_check": {
+    "status": "UNKNOWN",
+    "blocking_agency": "FRSC",
+    "conflict_type": null,
+    "recommended_action": "Retry FRSC later; do not treat as invalid.",
+    "case_category": "TECHNICAL_EXCEPTION"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "AI investigation (LLM tool calling)",
+  "record_state": "UNAVAILABLE",
+  "technical_exception": {
+    "job_id": "JOB-20261218-6BB1D2",
+    "attempts": 3,
+    "agency": "FRSC",
+    "last_error": "HTTP 503"
+  }
+}

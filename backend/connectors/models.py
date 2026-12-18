@@ -17,6 +17,7 @@ class Outcome(str, Enum):
     NOT_FOUND = "NOT_FOUND"
     UNAVAILABLE = "UNAVAILABLE"
     MALFORMED = "MALFORMED"
+    REJECTED = "REJECTED"  # write refused by the agency (403/409); only for the FRSC PATCH
 
 
 class KwirsPayment(BaseModel):
@@ -67,7 +68,7 @@ class AgencyResult(BaseModel):
     model_config = ConfigDict(frozen=True)
     agency: Literal["KWIRS", "VIO", "FRSC"]
     outcome: Outcome
-    data: list[KwirsPayment] | list[VioInspection] | FrscApplication | None = None
+    data: list[KwirsPayment] | list[VioInspection] | FrscApplication | dict[str, Any] | None = None
     error: str | None = None
     latency_ms: int
     retrieved_at: datetime

@@ -6,27 +6,29 @@ from backend.app import app, lifespan
 from backend.database import db
 from tests.fake_llm import FakeLLM, report, tool_calls
 
+OFFICER = {"X-Bridger-Role": "officer"}
+
 
 async def test_post_deterministic_and_poll(http):
-    r = await http.post("/api/investigations", json={"application_id": "drv-demo-001", "mode": "deterministic"})
+    r = await http.post("/api/investigations", headers=OFFICER, json={"application_id": "drv-demo-001", "mode": "deterministic"})
     assert r.status_code == 202
     body = r.json()
     assert body["id"].startswith("INV-") and body["application_id"] == "DRV-DEMO-001"
     assert body["mode"] == "DETERMINISTIC_FALLBACK"
     assert body["mode_label"] == "DETERMINISTIC FALLBACK — not AI inference"
 
-    inv = (await http.get(f"/api/investigations/{body['id']}")).json()
-    assert inv["status"] == "COMPLETED" and inv["verdict"]["status"] == "PENDING_SYNC"
-    events = (await http.get(f"/api/investigations/{body['id']}/events")).json()["events"]
+    inv = (await http.get(f"/api/investigations/{body['id']}", headers=OFFICER)).json()
+    assert inv["status"] == "COMPLETED" and inv["verdict"]["status"] == "RESOLVED"
+    events = (await http.get(f"/api/investigations/{body['id']}/events", headers=OFFICER)).json()["events"]
     assert events and events[0]["type"] == "DECISION"
-    later = (await http.get(f"/api/investigations/{body['id']}/events", params={"after": 5})).json()["events"]
+    later = (await http.get(f"/api/investigations/{body['id']}/events", headers=OFFICER, params={"after": 5})).json()["events"]
     assert [e["seq"] for e in later] == [e["seq"] for e in events if e["seq"] > 5]
 
 
 async def test_post_llm_without_key_falls_back_labelled(http):
-    r = await http.post("/api/investigations", json={"application_id": "DRV-DEMO-002"})
+    r = await http.post("/api/investigations", headers=OFFICER, json={"application_id": "DRV-DEMO-002"})
     assert r.json()["mode"] == "DETERMINISTIC_FALLBACK" and r.json()["fallback_reason"] == "MODEL_ACCESS_DENIED"
-    inv = (await http.get(f"/api/investigations/{r.json()['id']}")).json()
+    inv = (await http.get(f"/api/investigations/{r.json()['id']}", headers=OFFICER)).json()
     assert inv["status"] == "COMPLETED" and inv["verdict"]["status"] == "VERIFIED"
 
 
@@ -34,27 +36,27 @@ async def test_post_llm_with_fake_model(http, monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key-not-real")
     app.state.llm_client = FakeLLM([tool_calls(("compare_identifiers", {"application_id": "DRV-DEMO-005"})),
                                     tool_calls(report("CONFLICT", "FRSC"))])
-    r = await http.post("/api/investigations", json={"application_id": "DRV-DEMO-005", "mode": "llm"})
+    r = await http.post("/api/investigations", headers=OFFICER, json={"application_id": "DRV-DEMO-005", "mode": "llm"})
     assert r.json()["mode"] == "LLM" and r.json()["model"] == "anthropic/claude-haiku-5.5"
-    inv = (await http.get(f"/api/investigations/{r.json()['id']}")).json()
+    inv = (await http.get(f"/api/investigations/{r.json()['id']}", headers=OFFICER)).json()
     assert inv["verdict"]["status"] == "CONFLICT" and inv["mode_label"] == "AI investigation (LLM tool calling)"
 
-    m = (await http.get("/api/metrics")).json()
+    m = (await http.get("/api/metrics", headers=OFFICER)).json()
     assert m["investigations_total"] == 1 and m["llm_investigations_used"] == 1
     assert m["model_turns"] == 2 and m["total_tokens"] == 240 and m["tool_calls"] == 2
-    assert m["source"] == "counted from data/bridger.db"
+    assert m["source"].startswith("counted from data/bridger.db")
 
 
 async def test_validation_and_404(http):
-    assert (await http.post("/api/investigations", json={"application_id": "../../etc"})).status_code == 422
-    assert (await http.post("/api/investigations", json={"application_id": "DRV-DEMO-001",
+    assert (await http.post("/api/investigations", headers=OFFICER, json={"application_id": "../../etc"})).status_code == 422
+    assert (await http.post("/api/investigations", headers=OFFICER, json={"application_id": "DRV-DEMO-001",
                                                          "mode": "magic"})).status_code == 422
-    assert (await http.get("/api/investigations/INV-NOPE")).status_code == 404
-    assert (await http.get("/api/investigations/INV-NOPE/events")).status_code == 404
+    assert (await http.get("/api/investigations/INV-NOPE", headers=OFFICER)).status_code == 404
+    assert (await http.get("/api/investigations/INV-NOPE/events", headers=OFFICER)).status_code == 404
 
 
 async def test_metrics_empty_db(http):
-    m = (await http.get("/api/metrics")).json()
+    m = (await http.get("/api/metrics", headers=OFFICER)).json()
     assert m["investigations_total"] == 0 and m["total_tokens"] == 0 and m["cases_open"] == 0
 
 

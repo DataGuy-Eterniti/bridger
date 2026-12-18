@@ -1,0 +1,62 @@
+Started INV-20261218-192720 for DRV-DEMO-003: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1219 ms  tokens 4636/61  | Requested get_licence_application
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-003"})
+#04 TOOL_RESULT get_licence_application -> OK (15 ms)  | FRSC DRV-DEMO-003: stage COMPETENCY_CHECK, payment VERIFIED, ref KWIRS-PAY-0003
+#05 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  906 ms  tokens 4838/106  | Requested get_inspection_status
+#06 TOOL_CALL   get_inspection_status({"application_id":"DRV-DEMO-003"})
+#07 TOOL_RESULT get_inspection_status -> NOT_FOUND (0 ms)  | VIO DRV-DEMO-003: competency MISSING
+#08 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2141 ms  tokens 5042/462  | Requested create_resolution_case
+#09 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-003","category":"MISSING_ENDORSEMENT","assigned_agency":"VIO","summary":"VIO competency s...)
+#10 TOOL_RESULT create_resolution_case -> CREATED (31 ms)  | Opened case CASE-20261218-E55025 MISSING_ENDORSEMENT -> VIO
+#11 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1047 ms  tokens 5413/152  | Requested route_case_to_agency
+#12 TOOL_CALL   route_case_to_agency({"case_id":"CASE-20261218-E55025","agency":"VIO","note":"VIO competency record missing for DRV-DEMO-003. VIO must com...)
+#13 TOOL_RESULT route_case_to_agency -> ESCALATED (47 ms)  | Case CASE-20261218-E55025 routed to VIO (ESCALATED)
+#14 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  765 ms  tokens 5614/62  | Requested get_workflow_status
+#15 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-003"})
+#16 TOOL_RESULT get_workflow_status -> BLOCKED (16 ms)  | Workflow DRV-DEMO-003: BLOCKED, blocking VIO
+#17 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1578 ms  tokens 5836/327  | Requested generate_report
+#18 TOOL_CALL   generate_report({"status":"BLOCKED","blocking_agency":"VIO","recommended_action":"VIO to complete the driving-competency assessment a...)
+#19 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict BLOCKED, blocking VIO
+
+Investigation INV-20261218-192720  application DRV-DEMO-003
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 8766 ms   model turns 6   tool calls 6
+Tokens:   prompt 31379  completion 1170  total 32549  cost_usd 0.003723
+Verdict:
+  status             BLOCKED
+  blocking_agency    VIO
+  recommended_action VIO to complete the driving-competency assessment and issue the endorsement for DRV-DEMO-003. Case CASE-20261218-E55025 is escalated to VIO. No write was attempted.
+  evidence_refs      FRSC:DRV-DEMO-003, CASE-20261218-E55025
+  case_id            CASE-20261218-E55025
+  summary            DRV-DEMO-003 is blocked at COMPETENCY_CHECK: VIO has no competency record (MISSING). FRSC payment is VERIFIED via KWIRS-PAY-0003, so payment is not the blocker.
+  deterministic check BLOCKED / VIO  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "BLOCKED",
+  "blocking_agency": "VIO",
+  "recommended_action": "VIO to complete the driving-competency assessment and issue the endorsement for DRV-DEMO-003. Case CASE-20261218-E55025 is escalated to VIO. No write was attempted.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-003",
+    "CASE-20261218-E55025"
+  ],
+  "summary": "DRV-DEMO-003 is blocked at COMPETENCY_CHECK: VIO has no competency record (MISSING). FRSC payment is VERIFIED via KWIRS-PAY-0003, so payment is not the blocker.",
+  "application_id": "DRV-DEMO-003",
+  "case_id": "CASE-20261218-E55025",
+  "reconciliation_applied": false,
+  "reverified": false,
+  "retry_jobs": [],
+  "bridger_tracked_stage": null,
+  "deterministic_check": {
+    "status": "BLOCKED",
+    "blocking_agency": "VIO",
+    "conflict_type": null,
+    "recommended_action": "Route to VIO: driving-competency endorsement missing; nothing can be fabricated.",
+    "case_category": "MISSING_ENDORSEMENT"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "AI investigation (LLM tool calling)"
+}

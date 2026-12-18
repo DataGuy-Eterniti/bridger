@@ -19,7 +19,7 @@ from backend import config
 from backend.connectors import FrscAdapter, KwirsAdapter, VioAdapter
 from backend.database import db
 
-from .deterministic import LABEL, run_deterministic
+from .deterministic import CONTINUATION_LABEL, LABEL, run_deterministic
 from .executor import Recorder, call_tool
 from .llm import ModelAccessError, ModelCaller, ModelUnavailable, make_client
 from .prompts import SYSTEM_PROMPT, user_task
@@ -80,42 +80,114 @@ def start_investigation(application_id: str, requested: str | None) -> tuple[str
     return inv_id, plan
 
 
+def _context(inv_id: str, application_id: str, http: httpx.AsyncClient, actor: str) -> ToolContext:
+    kw = dict(client=http)
+    return ToolContext(inv_id, application_id, KwirsAdapter(**kw), VioAdapter(**kw), FrscAdapter(**kw), actor=actor)
+
+
+def _final_status(inv_id: str, ctx: ToolContext | None) -> str:
+    if db.active_jobs(inv_id):
+        return "WAITING_RETRY"
+    return "COMPLETED" if ctx is not None and ctx.verdict else "INCOMPLETE"
+
+
+async def _llm_safeguards(ctx: ToolContext, rec: Recorder, deadline: float) -> None:
+    """System safeguards after the model finishes. Deterministic, labelled, audited."""
+    if ctx.reconciliation_applied and not ctx.reverified:
+        ctx.actor = "system"
+        rec("DECISION", outcome="SAFEGUARD_REVERIFY",
+            summary="System safeguard: mandatory reverification after the sandbox write (model did not call it)")
+        await call_tool(ctx, rec, "reverify_records", {"application_id": ctx.application_id}, deadline)
+        if ctx.verdict is not None and ctx.assessment is not None:
+            ctx.verdict.update(reverified=True, deterministic_check=ctx.assessment.model_dump(),
+                               bridger_tracked_stage=ctx.tracked_stage)
+    verdict_status = (ctx.verdict or {}).get("status")
+    if ctx.unavailable and not ctx.retry_jobs and verdict_status in (None, "UNKNOWN"):
+        ctx.actor = "system"
+        for agency in sorted(ctx.unavailable):
+            rec("DECISION", outcome="SAFEGUARD_RETRY",
+                summary=f"System safeguard: {agency} was unavailable and no retry was queued; queuing one")
+            await call_tool(ctx, rec, "retry_sync_request",
+                            {"agency": agency, "application_id": ctx.application_id}, deadline)
+        if ctx.verdict is not None:
+            ctx.verdict["retry_jobs"] = list(ctx.retry_jobs)
+
+
 async def run_investigation(inv_id: str, application_id: str, plan: ModePlan, *,
                             transport: httpx.AsyncBaseTransport | None = None, llm_client: Any = None,
                             backoff: tuple[float, ...] = (2, 4, 8), limits: Limits = Limits()) -> None:
-    """Run to completion and persist the result. Never raises."""
+    """Run to completion (or WAITING_RETRY) and persist the result. Never raises."""
     started = time.monotonic()
     deadline = started + limits.wall_clock_s
-    rec = Recorder(inv_id)
-    status, mode, fallback_reason = "FAILED", plan.mode, plan.fallback_reason
+    rec = Recorder(inv_id, start_seq=0)
+    mode = plan.mode
     ctx: ToolContext | None = None
+    db.audit("system", "INVESTIGATION_STARTED", f"application:{application_id}", plan.mode,
+             investigation_id=inv_id, detail=plan.model or plan.fallback_reason)
     try:
         async with httpx.AsyncClient(transport=transport, timeout=config.DEFAULT_CONNECTOR_TIMEOUT_S) as http:
-            adapter_kw = dict(client=http)
-            ctx = ToolContext(inv_id, application_id, KwirsAdapter(**adapter_kw), VioAdapter(**adapter_kw),
-                              FrscAdapter(**adapter_kw))
+            ctx = _context(inv_id, application_id, http, "agent" if plan.mode == LLM else "system")
             if plan.mode == LLM:
                 rec("DECISION", outcome="LLM", model=plan.model,
                     summary=f"LLM investigation with {plan.model} (fallback {config.fallback_model()})")
                 switched = await _run_llm(ctx, rec, plan, llm_client, backoff, limits, deadline)
                 if switched is not None:
-                    mode, fallback_reason = FALLBACK, switched
+                    mode = FALLBACK
                     db.update_investigation(inv_id, mode=FALLBACK, fallback_reason=switched)
+                    db.audit("system", "MODE_SWITCHED", f"investigation:{inv_id}", FALLBACK, investigation_id=inv_id,
+                             policy_reasons=[switched])
+                    ctx.verdict = None
                     await run_deterministic(ctx, rec, deadline)
+                else:
+                    await _llm_safeguards(ctx, rec, deadline)
             else:
                 rec("DECISION", outcome=plan.fallback_reason, summary=f"{LABEL} ({plan.reason_detail})")
                 await run_deterministic(ctx, rec, deadline)
-        status = "COMPLETED" if ctx.verdict else "INCOMPLETE"
+        status = _final_status(inv_id, ctx)
     except Exception as exc:  # recorded, never propagated into the server
         log.exception("investigation %s failed", inv_id)
         rec("ERROR", outcome="INTERNAL_ERROR", summary=f"Investigation failed: {type(exc).__name__}")
-    finally:
-        verdict = ctx.verdict if ctx else None
-        if verdict is not None:
-            verdict = {**verdict, "mode": mode,
-                       "label": LABEL if mode == FALLBACK else "AI investigation (LLM tool calling)"}
-        db.update_investigation(inv_id, status=status, verdict=verdict, finished_at=db.now_iso(),
-                                duration_ms=round((time.monotonic() - started) * 1000))
+        status = "FAILED"
+    verdict = ctx.verdict if ctx else None
+    if verdict is not None:
+        verdict = {**verdict, "mode": mode,
+                   "label": LABEL if mode == FALLBACK else "AI investigation (LLM tool calling)"}
+    db.update_investigation(inv_id, status=status, verdict=verdict, finished_at=db.now_iso(),
+                            duration_ms=round((time.monotonic() - started) * 1000))
+    db.audit("system", "INVESTIGATION_FINISHED", f"investigation:{inv_id}", status, investigation_id=inv_id,
+             detail=(verdict or {}).get("status"))
+
+
+async def resume_investigation(inv_id: str, *, transport: httpx.AsyncBaseTransport | None = None,
+                               limits: Limits = Limits()) -> None:
+    """Called by the recovery worker after a successful retry: labelled deterministic continuation."""
+    inv = db.get_investigation(inv_id)
+    if inv is None:
+        return
+    started = time.monotonic()
+    rec = Recorder(inv_id)
+    db.update_investigation(inv_id, status="RUNNING")
+    ctx: ToolContext | None = None
+    try:
+        async with httpx.AsyncClient(transport=transport, timeout=config.DEFAULT_CONNECTOR_TIMEOUT_S) as http:
+            ctx = _context(inv_id, inv["application_id"], http, "system")
+            ctx.retry_jobs = [j["id"] for j in db.list_jobs(inv_id)]
+            await run_deterministic(ctx, rec, started + limits.wall_clock_s, label=CONTINUATION_LABEL)
+        status = _final_status(inv_id, ctx)
+    except Exception as exc:
+        log.exception("resume of %s failed", inv_id)
+        rec("ERROR", outcome="INTERNAL_ERROR", summary=f"Resume failed: {type(exc).__name__}")
+        status = "FAILED"
+    verdict = None
+    if ctx is not None and ctx.verdict is not None:
+        verdict = {**ctx.verdict, "mode": inv["mode"], "label": CONTINUATION_LABEL,
+                   "resumed_by": "DETERMINISTIC_CONTINUATION", "initial_verdict": inv.get("verdict")}
+    fields: dict[str, Any] = {"status": status, "finished_at": db.now_iso()}
+    if verdict is not None:
+        fields["verdict"] = verdict
+    db.update_investigation(inv_id, **fields)
+    db.audit("system", "INVESTIGATION_RESUMED", f"investigation:{inv_id}", status, investigation_id=inv_id,
+             detail=(verdict or {}).get("status"))
 
 
 async def _run_llm(ctx: ToolContext, rec: Recorder, plan: ModePlan, llm_client: Any,

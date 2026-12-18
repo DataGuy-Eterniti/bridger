@@ -170,3 +170,11 @@ async def apply_fault(agency: str, record_ref: str) -> Response | None:
         return Response(content='{"source": "' + SOURCES[agency] + '", "data": [{"broken', status_code=200,
                         media_type="application/json")
     return None
+
+
+def health(agency: str) -> Response | dict[str, Any]:
+    """Agency health without consuming counted faults. Per-record profiles do not make an agency DOWN."""
+    fault = _faults[agency]
+    if fault.mode in ("http_503", "timeout") and (fault.remaining is None or fault.remaining > 0):
+        return error(agency, "health", 503, "SERVICE_UNAVAILABLE", f"Agency-wide fault active: {fault.mode}.")
+    return envelope(agency, "health", {"status": "UP", "degraded": fault.mode != "none"})

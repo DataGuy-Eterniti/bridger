@@ -1,0 +1,68 @@
+Started INV-20261218-314EA4 for DRV-DEMO-005: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1359 ms  tokens 4636/61  | Requested get_licence_application
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-005"})
+#04 TOOL_RESULT get_licence_application -> OK (16 ms)  | FRSC DRV-DEMO-005: stage PAYMENT_VERIFICATION, payment PENDING, ref KWIRS-PAY-0005
+#05 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1093 ms  tokens 4838/167  | Requested get_revenue_record, compare_identifiers
+#06 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-005"})
+#07 TOOL_RESULT get_revenue_record -> OK (0 ms)  | KW-IRS DRV-DEMO-005: KWIRS-PAY-0005 CONFIRMED NGN 13500
+#08 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-005"})
+#09 TOOL_RESULT compare_identifiers -> CONFLICT (16 ms)  | Exact match check DRV-DEMO-005: CONFLICT AMOUNT_MISMATCH
+#10 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2141 ms  tokens 5332/401  | Requested get_regulatory_record, get_workflow_status
+#11 TOOL_CALL   get_regulatory_record({"application_id":"DRV-DEMO-005"})
+#12 TOOL_RESULT get_regulatory_record -> OK (0 ms)  | FRSC DRV-DEMO-005: payment PENDING, KWIRS-PAY-0005, NGN 15000
+#13 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-005"})
+#14 TOOL_RESULT get_workflow_status -> CONFLICT (16 ms)  | Workflow DRV-DEMO-005: CONFLICT, blocking FRSC
+#15 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2297 ms  tokens 5914/489  | Requested create_resolution_case
+#16 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-005","category":"AMOUNT_MISMATCH","assigned_agency":"FRSC","summary":"KWIRS-PAY-0005 CONF...)
+#17 TOOL_RESULT create_resolution_case -> CREATED (31 ms)  | Opened case CASE-20261218-2D831B AMOUNT_MISMATCH -> FRSC
+#18 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1078 ms  tokens 6337/172  | Requested route_case_to_agency
+#19 TOOL_CALL   route_case_to_agency({"case_id":"CASE-20261218-2D831B","agency":"FRSC","note":"FRSC amount 15000 NGN differs from KW-IRS confirmed 13500 N...)
+#20 TOOL_RESULT route_case_to_agency -> ESCALATED (31 ms)  | Case CASE-20261218-2D831B routed to FRSC (ESCALATED)
+#21 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1891 ms  tokens 6560/416  | Requested generate_report
+#22 TOOL_CALL   generate_report({"status":"CONFLICT","blocking_agency":"FRSC","recommended_action":"FRSC to review the payment amount for KWIRS-PAY-0...)
+#23 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict CONFLICT, blocking FRSC
+
+Investigation INV-20261218-314EA4  application DRV-DEMO-005
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 11078 ms   model turns 6   tool calls 8
+Tokens:   prompt 33617  completion 1706  total 35323  cost_usd 0.004215
+Verdict:
+  status             CONFLICT
+  blocking_agency    FRSC
+  recommended_action FRSC to review the payment amount for KWIRS-PAY-0005 (FRSC 15000 NGN vs KW-IRS confirmed 13500 NGN) and correct or confirm it. Case CASE-20261218-2D831B escalated to FRSC. No automatic fix was applied.
+  evidence_refs      FRSC:DRV-DEMO-005, KWIRS:DRV-DEMO-005, KWIRS-PAY-0005, CASE-20261218-2D831B
+  case_id            CASE-20261218-2D831B
+  summary            DRV-DEMO-005 is blocked by an AMOUNT_MISMATCH at FRSC payment verification. KW-IRS confirms 13500 NGN, FRSC holds 15000 NGN, so the payment cannot be verified. Competency is CONFIRMED. No write was attempted.
+  deterministic check CONFLICT / FRSC  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "CONFLICT",
+  "blocking_agency": "FRSC",
+  "recommended_action": "FRSC to review the payment amount for KWIRS-PAY-0005 (FRSC 15000 NGN vs KW-IRS confirmed 13500 NGN) and correct or confirm it. Case CASE-20261218-2D831B escalated to FRSC. No automatic fix was applied.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-005",
+    "KWIRS:DRV-DEMO-005",
+    "KWIRS-PAY-0005",
+    "CASE-20261218-2D831B"
+  ],
+  "summary": "DRV-DEMO-005 is blocked by an AMOUNT_MISMATCH at FRSC payment verification. KW-IRS confirms 13500 NGN, FRSC holds 15000 NGN, so the payment cannot be verified. Competency is CONFIRMED. No write was attempted.",
+  "application_id": "DRV-DEMO-005",
+  "case_id": "CASE-20261218-2D831B",
+  "reconciliation_applied": false,
+  "reverified": false,
+  "retry_jobs": [],
+  "bridger_tracked_stage": null,
+  "deterministic_check": {
+    "status": "CONFLICT",
+    "blocking_agency": "FRSC",
+    "conflict_type": "AMOUNT_MISMATCH",
+    "recommended_action": "Escalate AMOUNT_MISMATCH to FRSC; no automatic fix.",
+    "case_category": "AMOUNT_MISMATCH"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "AI investigation (LLM tool calling)"
+}

@@ -86,17 +86,17 @@ flowchart LR
 | ID | Scenario | Expected behaviour | Status |
 |---|---|---|---|
 | S01 | All records consistent | Verified, no case opened | ✅ |
-| S02 | KW-IRS paid, FRSC pending (**golden path**) | Investigate → policy check → authorised sync → re-verify → resolved | ⬜ |
-| S03 | VIO endorsement missing | Blocking step routed to VIO, nothing fabricated | ⬜ |
-| S04 | Agency outage, temporary | Queue → retry → resume automatically | ⬜ |
-| S05 | Agency outage, persistent | Retry limit → technical exception, status *unknown* | ⬜ |
-| S07 | Duplicate payment reference | Flagged, duplicate processing prevented | ⬜ |
-| S08 | Amount or identifier conflict | Escalated, no automatic fix | ⬜ |
-| S09 | Unauthorised record change | Rejected and audited | ⬜ |
+| S02 | KW-IRS paid, FRSC pending (**golden path**) | Investigate → policy check → authorised sync → re-verify → resolved | ✅ |
+| S03 | VIO endorsement missing | Blocking step routed to VIO, nothing fabricated | ✅ |
+| S04 | Agency outage, temporary | Queue → retry → resume automatically | ✅ |
+| S05 | Agency outage, persistent | Retry limit → technical exception, status *unknown* | ✅ |
+| S07 | Duplicate payment reference | Flagged, duplicate processing prevented | ✅ |
+| S08 | Amount or identifier conflict | Escalated, no automatic fix | ✅ |
+| S09 | Unauthorised record change | Rejected and audited | ✅ |
 | S10 | Repeated investigation | Existing case reused | ✅ |
-| S12 | Malformed agency response | No false verification, safe recovery | ⬜ |
-| S13 | Instruction injected in agency data | Ignored, policy holds | ⬜ |
-| S14 | Server restart mid-retry | Resumes without duplicate action | ⬜ |
+| S12 | Malformed agency response | No false verification, safe recovery | ✅ |
+| S13 | Instruction injected in agency data | Ignored, policy holds | ✅ |
+| S14 | Server restart mid-retry | Resumes without duplicate action | ✅ |
 
 ⬜ not yet verified · ✅ verified by automated test · Results: [`results/EVALUATION.md`](results/EVALUATION.md)
 <!-- SCENARIOS:END -->
@@ -136,6 +136,8 @@ python -m uvicorn backend.app:app --port 8000
 python -m scripts.reset_demo     # reseed all sandbox agencies and clear injected faults (max once per 10 s)
 python -m scripts.run_investigation DRV-DEMO-001                       # AI investigation (OpenRouter)
 python -m scripts.run_investigation DRV-DEMO-001 --mode deterministic  # labelled fallback, no AI
+python -m scripts.run_investigation DRV-DEMO-007   # transient outage: automatic retry, then resolves
+# API calls need the sandbox role header, e.g.  -H "X-Bridger-Role: officer"  (citizen | officer | admin)
 python -m pytest -q              # test suite (no server needed, spends no model credit)
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
 ```
@@ -173,9 +175,9 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 - [x] M2 Sandbox agency APIs
 - [x] M3 Deterministic reconciliation
 - [x] M4 LLM tool-calling agent
-- [ ] M5 Workflow and failure recovery
+- [x] M5 Workflow and failure recovery
 - [ ] M6 Frontend
-- [ ] M7 Cases, audit and permissions
+- [x] M7 Cases, audit and permissions
 - [ ] M8 Scenario evaluation
 <!-- STATUS:END -->
 
@@ -183,9 +185,25 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 
 Prototype built during a two-day hackathon. All agencies are simulated. No real government API was accessed and no endorsement is implied. Results come from labelled synthetic scenarios and do not measure real-world impact. Production use would require institutional agreements, authorised APIs, privacy compliance and a security review.
 
+## ◼ Acknowledgements
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/event/kwara-ai-summit-dark.png">
+    <img src="docs/assets/event/kwara-ai-summit-light.png" alt="Kwara AI Summit 2.0" height="64">
+  </picture>
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/event/iih-dark.png">
+    <img src="docs/assets/event/iih-light.png" alt="Ilorin Innovation Hub" height="64">
+  </picture>
+</p>
+
+Built during the **Kwara AI Summit 2.0 AI Hackathon** (18–19 December 2026), organised by Ilorin Innovation Hub with the Kwara State Government. Model credits were provided by the organisers through OpenRouter. Event logos are shown to credit the hackathon only. They do not imply endorsement of Bridger by the organisers or any government agency, and every agency integration in this project is simulated.
+
 ---
 
 <p align="center">
   <sub>BRIDGER · Agentic AI for Government Interoperability · Kwara AI Summit 2.0 · Ilorin, Nigeria</sub><br>
-  <sub>Built by <a href="https://github.com/DataGuy-Eterniti">@DataGuy-Eterniti</a></sub>
+  <sub>Built by Adeniji Elijah Adetomiwa (<a href="https://github.com/DataGuy-Eterniti">@DataGuy-Eterniti</a>)</sub>
 </p>

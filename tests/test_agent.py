@@ -23,11 +23,6 @@ CLAUDE_MD_TOOLS = {
     "create_resolution_case", "route_case_to_agency", "apply_authorised_sandbox_reconciliation",
     "request_authorisation", "reverify_records", "generate_report",
 }
-M4_TOOLS = {
-    "get_licence_application", "get_revenue_record", "verify_payment_reference", "get_inspection_status",
-    "get_regulatory_record", "compare_identifiers", "get_workflow_status", "create_resolution_case",
-    "generate_report",
-}
 
 
 @pytest.fixture
@@ -50,8 +45,7 @@ def types(events):
 # ------------------------------------------------------------------ registry
 
 def test_registry_names_match_claude_md():
-    assert set(REGISTRY) == M4_TOOLS
-    assert set(REGISTRY) <= CLAUDE_MD_TOOLS
+    assert set(REGISTRY) == CLAUDE_MD_TOOLS  # all 14 from CLAUDE.md since M5
 
 
 def test_registry_schemas_are_valid_openai_function_specs():
@@ -68,8 +62,8 @@ def test_registry_schemas_are_valid_openai_function_specs():
         json.dumps(spec)  # serialisable
 
 
-def test_write_tools_are_not_registered_in_m4():
-    assert "apply_authorised_sandbox_reconciliation" not in REGISTRY
+def test_p1_vehicle_tool_not_registered():
+    assert "get_vehicle_registration" not in REGISTRY  # P1, only if the participant asks
 
 
 def test_claude_md_lists_the_same_tool_names():
@@ -105,7 +99,7 @@ def test_system_prompt_contains_no_agency_data():
 
 async def test_unknown_tool_rejected_and_recorded(http):
     ctx, rec = await _ctx(http)
-    result = await call_tool(ctx, rec, "apply_authorised_sandbox_reconciliation", {"application_id": "X"}, 1e12)
+    result = await call_tool(ctx, rec, "get_vehicle_registration", {"application_id": "X"}, 1e12)
     assert result["error"] == "UNKNOWN_TOOL"
     events = db.list_events(ctx.investigation_id)
     assert [(e["type"], e["outcome"]) for e in events] == [("TOOL_CALL", None), ("ERROR", "UNKNOWN_TOOL")]
@@ -158,7 +152,7 @@ async def test_llm_loop_golden_path(key):
     last = fake.requests[-1]
     tool_msgs = [m for m in last["messages"] if m["role"] == "tool"]
     assert len(tool_msgs) == 5 and all(m["tool_call_id"] and m["name"] for m in tool_msgs)
-    assert last["max_tokens"] == 800 and last["tool_choice"] == "auto" and len(last["tools"]) == 9
+    assert last["max_tokens"] == 800 and last["tool_choice"] == "auto" and len(last["tools"]) == 14
 
 
 async def test_llm_verdict_disagreement_is_flagged(key):
@@ -183,14 +177,16 @@ async def test_injected_text_reaches_model_only_inside_tool_result(key):
 
 async def test_unknown_tool_from_model_is_rejected_and_loop_continues(key):
     fake = FakeLLM([
-        tool_calls(("apply_authorised_sandbox_reconciliation", {"application_id": "DRV-DEMO-001"}),
+        tool_calls(("get_vehicle_registration", {"application_id": "DRV-DEMO-001"}),
                    ("delete_everything", {})),
         tool_calls(report("PENDING_SYNC", "FRSC")),
     ])
     inv, events = await run("DRV-DEMO-001", fake)
     assert inv["status"] == "COMPLETED"
     rejected = [e for e in events if e["outcome"] == "UNKNOWN_TOOL"]
-    assert [e["tool"] for e in rejected] == ["apply_authorised_sandbox_reconciliation", "delete_everything"]
+    assert [e["tool"] for e in rejected] == ["get_vehicle_registration", "delete_everything"]
+    assert [a["resource"] for a in db.list_audit(action="TOOL_REJECTED")] == [
+        "tool:get_vehicle_registration", "tool:delete_everything"]
     tool_msgs = [m for m in fake.requests[1]["messages"] if m["role"] == "tool"]
     assert all(json.loads(m["content"])["error"] == "UNKNOWN_TOOL" for m in tool_msgs)
     # FRSC was not changed.
@@ -239,7 +235,7 @@ async def test_access_errors_switch_to_deterministic_without_retry(key, status, 
     inv, events = await run("DRV-DEMO-001", fake)
     assert len(fake.requests) == 1  # no retries, no fallback model
     assert inv["mode"] == FALLBACK and inv["fallback_reason"] == reason and inv["status"] == "COMPLETED"
-    assert inv["verdict"]["status"] == "PENDING_SYNC"
+    assert inv["verdict"]["status"] == "RESOLVED"  # the deterministic fallback resolves 001 under policy
     assert inv["verdict"]["label"] == "DETERMINISTIC FALLBACK — not AI inference"
     assert any(e["type"] == "DECISION" and e["outcome"] == reason for e in events)
 
@@ -310,7 +306,7 @@ async def test_budget_reached_plans_deterministic(key, monkeypatch):
     inv, events = await run("DRV-DEMO-001", fake)
     assert fake.requests == []
     assert inv["mode"] == FALLBACK and inv["fallback_reason"] == "MODEL_BUDGET_REACHED"
-    assert inv["verdict"]["status"] == "PENDING_SYNC"
+    assert inv["verdict"]["status"] == "RESOLVED"
 
 
 async def test_demo_cap_plans_deterministic(key, monkeypatch):
@@ -331,37 +327,33 @@ def test_configured_deterministic_mode(key, monkeypatch):
 
 # ------------------------------------------------------------------ deterministic runner on every seed
 
+# (verdict status, blocking agency, case category or None, investigation status)
 EXPECTED = {
-    "DRV-DEMO-001": ("PENDING_SYNC", "FRSC", "PAYMENT_SYNC"),
-    "DRV-DEMO-002": ("VERIFIED", "NONE", None),
-    "DRV-DEMO-003": ("BLOCKED", "VIO", "MISSING_ENDORSEMENT"),
-    "DRV-DEMO-004": ("CONFLICT", "KWIRS", "DUPLICATE_REFERENCE"),
-    "DRV-DEMO-005": ("CONFLICT", "FRSC", "AMOUNT_MISMATCH"),
-    "DRV-DEMO-006": ("PENDING_SYNC", "FRSC", "PAYMENT_SYNC"),
-    "DRV-DEMO-007": ("PENDING_SYNC", "FRSC", "PAYMENT_SYNC"),  # first 2 FRSC calls fail, later ones recover
-    "DRV-DEMO-008": ("UNKNOWN", "FRSC", "TECHNICAL_OUTAGE"),
+    "DRV-DEMO-001": ("RESOLVED", "NONE", "PAYMENT_SYNC", "COMPLETED"),
+    "DRV-DEMO-002": ("VERIFIED", "NONE", None, "COMPLETED"),
+    "DRV-DEMO-003": ("BLOCKED", "VIO", "MISSING_ENDORSEMENT", "COMPLETED"),
+    "DRV-DEMO-004": ("CONFLICT", "KWIRS", "DUPLICATE_REFERENCE", "COMPLETED"),
+    "DRV-DEMO-005": ("CONFLICT", "FRSC", "AMOUNT_MISMATCH", "COMPLETED"),
+    "DRV-DEMO-006": ("RESOLVED", "NONE", "PAYMENT_SYNC", "COMPLETED"),
+    "DRV-DEMO-007": ("UNKNOWN", "FRSC", None, "WAITING_RETRY"),  # retry queued; worker resumes later
+    "DRV-DEMO-008": ("UNKNOWN", "FRSC", None, "WAITING_RETRY"),
 }
 
 
 @pytest.mark.parametrize("app_id", EXPECTED)
 async def test_deterministic_runner_on_seed(app_id):
     inv, events = await run(app_id, None, "deterministic")
-    status, agency, category = EXPECTED[app_id]
+    status, agency, category, inv_status = EXPECTED[app_id]
     v = inv["verdict"]
-    assert inv["mode"] == FALLBACK and inv["status"] == "COMPLETED" and inv["model_turns"] == 0
+    assert inv["mode"] == FALLBACK and inv["status"] == inv_status and inv["model_turns"] == 0
     assert (v["status"], v["blocking_agency"]) == (status, agency)
     assert v["agrees_with_deterministic_check"] is True
     assert v["summary"].startswith("DETERMINISTIC FALLBACK — not AI inference")
     assert (v["case_id"] is not None) == (category is not None)
+    if category:
+        assert db.get_case(v["case_id"])["category"] == category
     assert "MODEL_TURN" not in types(events)
     assert [e["seq"] for e in events] == list(range(1, len(events) + 1))
-
-
-async def test_deterministic_007_records_outage_then_recovery():
-    _, events = await run("DRV-DEMO-007", None, "deterministic")
-    frsc_results = [e["outcome"] for e in events if e["type"] == "TOOL_RESULT"
-                    and e["tool"] in ("get_licence_application", "get_regulatory_record")]
-    assert frsc_results == ["UNAVAILABLE", "UNAVAILABLE"]
 
 
 async def test_tool_handler_crash_is_contained(key, monkeypatch):

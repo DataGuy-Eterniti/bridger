@@ -15,7 +15,7 @@ from typing import Literal
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
-from .common import apply_fault, connect, envelope, error, not_found, now_iso, seed_dir
+from .common import health as _health, apply_fault, connect, envelope, error, not_found, now_iso, seed_dir
 
 AGENCY = "frsc"
 router = APIRouter(prefix="/frsc", tags=["FRSC sandbox"])
@@ -129,3 +129,8 @@ async def update_payment_verification(
             (application_id, body.reason, body.actor, at),
         )
     return envelope(AGENCY, application_id, _get(application_id))
+
+
+@router.get("/health")
+async def health():
+    return _health(AGENCY)

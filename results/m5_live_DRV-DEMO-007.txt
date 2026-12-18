@@ -1,0 +1,111 @@
+Started INV-20261218-3B43D8 for DRV-DEMO-007: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1047 ms  tokens 4636/61  | Requested get_licence_application
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-007"})
+#04 TOOL_RESULT get_licence_application -> UNAVAILABLE (0 ms)  | FRSC application DRV-DEMO-007: UNAVAILABLE (HTTP 503)
+#05 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1391 ms  tokens 4785/186  | Requested retry_sync_request
+#06 TOOL_CALL   retry_sync_request({"agency":"FRSC","application_id":"DRV-DEMO-007"})
+#07 TOOL_RESULT retry_sync_request -> QUEUED (31 ms)  | Queued retry JOB-20261218-7B0BCE: FRSC GET /frsc/applications/DRV-DEMO-007
+#08 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1594 ms  tokens 5039/314  | Requested generate_report
+#09 TOOL_CALL   generate_report({"status":"UNKNOWN","blocking_agency":"FRSC","recommended_action":"Wait for the queued FRSC retry (JOB-20261218-7B0BC...)
+#10 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict UNKNOWN, blocking FRSC
+#11 TOOL_RESULT retry_sync_request -> RETRY_FAILED (4 ms)  | Automatic retry 1/3 FRSC GET /frsc/applications/DRV-DEMO-007: UNAVAILABLE (HTTP 503)
+#12 DECISION    RETRY_SCHEDULED  | Next FRSC retry in 4 s
+#13 TOOL_RESULT retry_sync_request -> RETRY_OK (4 ms)  | Automatic retry 2/3 FRSC GET /frsc/applications/DRV-DEMO-007: OK
+#14 DECISION    DETERMINISTIC_CONTINUATION  | DETERMINISTIC CONTINUATION after automatic retry — not AI inference: fixed tool order
+#15 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-007"})
+#16 TOOL_RESULT get_licence_application -> OK (0 ms)  | FRSC DRV-DEMO-007: stage PAYMENT_VERIFICATION, payment PENDING, ref KWIRS-PAY-0007
+#17 TOOL_CALL   get_regulatory_record({"application_id":"DRV-DEMO-007"})
+#18 TOOL_RESULT get_regulatory_record -> OK (15 ms)  | FRSC DRV-DEMO-007: payment PENDING, KWIRS-PAY-0007, NGN 13500
+#19 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-007"})
+#20 TOOL_RESULT get_revenue_record -> OK (16 ms)  | KW-IRS DRV-DEMO-007: KWIRS-PAY-0007 CONFIRMED NGN 13500
+#21 TOOL_CALL   verify_payment_reference({"transaction_ref":"KWIRS-PAY-0007"})
+#22 TOOL_RESULT verify_payment_reference -> OK (0 ms)  | KW-IRS KWIRS-PAY-0007: 1 record(s); unique
+#23 TOOL_CALL   get_inspection_status({"application_id":"DRV-DEMO-007"})
+#24 TOOL_RESULT get_inspection_status -> OK (0 ms)  | VIO DRV-DEMO-007: competency CONFIRMED
+#25 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-007"})
+#26 TOOL_RESULT compare_identifiers -> PENDING_SYNC (16 ms)  | Exact match check DRV-DEMO-007: PENDING_SYNC
+#27 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-007"})
+#28 TOOL_RESULT get_workflow_status -> PENDING_SYNC (16 ms)  | Workflow DRV-DEMO-007: PENDING_SYNC, blocking FRSC
+#29 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-007","category":"PAYMENT_SYNC","assigned_agency":"FRSC","summary":"Payment confirmed at K...)
+#30 TOOL_RESULT create_resolution_case -> CREATED (31 ms)  | Opened case CASE-20261218-CFB6D1 PAYMENT_SYNC -> FRSC
+#31 TOOL_CALL   apply_authorised_sandbox_reconciliation({"application_id":"DRV-DEMO-007","justification":"deterministic flow: assessment PENDING_SYNC"})
+#32 TOOL_RESULT apply_authorised_sandbox_reconciliation -> APPLIED (62 ms)  | Policy ALLOW; FRSC DRV-DEMO-007 payment PENDING -> VERIFIED; case CASE-20261218-CFB6D1 AUTO_RESOLVING
+#33 TOOL_CALL   reverify_records({"application_id":"DRV-DEMO-007"})
+#34 TOOL_RESULT reverify_records -> CONFIRMED (63 ms)  | Reverified DRV-DEMO-007: payment CONFIRMED, competency CONFIRMED; resolved CASE-20261218-CFB6D1; tracked stage -> BIOMETRIC_CAPTURE — awaiting FRSC
+#35 TOOL_CALL   generate_report({"status":"RESOLVED","blocking_agency":"NONE","recommended_action":"Resolved: FRSC payment verification synced under ...)
+#36 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict RESOLVED, blocking NONE
+
+Investigation INV-20261218-3B43D8  application DRV-DEMO-007
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 4797 ms   model turns 3   tool calls 14
+Tokens:   prompt 14460  completion 561  total 15021  cost_usd 0.001726
+Verdict:
+  status             RESOLVED
+  blocking_agency    NONE
+  recommended_action Resolved: FRSC payment verification synced under policy and reverified. Next step is FRSC biometric capture.
+  evidence_refs      FRSC:DRV-DEMO-007, KWIRS:DRV-DEMO-007, KWIRS:KWIRS-PAY-0007, VIO:DRV-DEMO-007
+  case_id            CASE-20261218-CFB6D1
+  summary            DETERMINISTIC CONTINUATION after automatic retry — not AI inference. DRV-DEMO-007: RESOLVED.
+  deterministic check VERIFIED / NONE  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "RESOLVED",
+  "blocking_agency": "NONE",
+  "recommended_action": "Resolved: FRSC payment verification synced under policy and reverified. Next step is FRSC biometric capture.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-007",
+    "KWIRS:DRV-DEMO-007",
+    "KWIRS:KWIRS-PAY-0007",
+    "VIO:DRV-DEMO-007"
+  ],
+  "summary": "DETERMINISTIC CONTINUATION after automatic retry \u2014 not AI inference. DRV-DEMO-007: RESOLVED.",
+  "application_id": "DRV-DEMO-007",
+  "case_id": "CASE-20261218-CFB6D1",
+  "reconciliation_applied": true,
+  "reverified": true,
+  "retry_jobs": [
+    "JOB-20261218-7B0BCE"
+  ],
+  "bridger_tracked_stage": "BIOMETRIC_CAPTURE \u2014 awaiting FRSC",
+  "deterministic_check": {
+    "status": "VERIFIED",
+    "blocking_agency": "NONE",
+    "conflict_type": null,
+    "recommended_action": "No action: records are consistent.",
+    "case_category": null
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "DETERMINISTIC CONTINUATION after automatic retry \u2014 not AI inference",
+  "resumed_by": "DETERMINISTIC_CONTINUATION",
+  "initial_verdict": {
+    "status": "UNKNOWN",
+    "blocking_agency": "FRSC",
+    "recommended_action": "Wait for the queued FRSC retry (JOB-20261218-7B0BCE) to complete, then re-run the investigation for DRV-DEMO-007. No write or case was made, since the FRSC state is unknown.",
+    "evidence_refs": [
+      "JOB-20261218-7B0BCE"
+    ],
+    "summary": "FRSC returned UNAVAILABLE (HTTP 503) for DRV-DEMO-007, so the blocking state cannot be determined. One automatic retry is queued and the recovery worker will resume the investigation.",
+    "application_id": "DRV-DEMO-007",
+    "case_id": null,
+    "reconciliation_applied": false,
+    "reverified": false,
+    "retry_jobs": [
+      "JOB-20261218-7B0BCE"
+    ],
+    "bridger_tracked_stage": null,
+    "deterministic_check": {
+      "status": "UNKNOWN",
+      "blocking_agency": "FRSC",
+      "conflict_type": null,
+      "recommended_action": "Retry FRSC later; do not treat as invalid.",
+      "case_category": "TECHNICAL_EXCEPTION"
+    },
+    "agrees_with_deterministic_check": true,
+    "mode": "LLM",
+    "label": "AI investigation (LLM tool calling)"
+  }
+}

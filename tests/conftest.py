@@ -9,6 +9,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from backend.api import officer as officer_api
 from backend.app import app
 from backend.connectors import FrscAdapter, KwirsAdapter, VioAdapter
 from simulations import app as sim_module
@@ -33,10 +34,14 @@ def sandbox(tmp_path, monkeypatch, request):
     monkeypatch.setenv("OPENROUTER_FALLBACK_MODEL", "qwen/qwen3-coder")
     monkeypatch.setenv("OPENROUTER_TOKEN_BUDGET", "2000000")
     monkeypatch.setenv("DEMO_MAX_LLM_INVESTIGATIONS", "40")
+    monkeypatch.setenv("RETRY_BACKOFF_S", "2,4,8")
+    monkeypatch.setenv("RETRY_POLL_S", "1")
+    monkeypatch.setenv("DEMO_RESET_MIN_INTERVAL_S", "10")
     if request.node.get_closest_marker("live") is None:
         monkeypatch.setenv("OPENROUTER_API_KEY", "")  # default test runs must spend no credit
     common.clear_faults()
     sim_module.reset_rate_limit()
+    officer_api.reset_demo_rate_limit()
     seed_all()
     app.state.sandbox_transport = httpx.ASGITransport(app=app)
     app.state.model_backoff = (0, 0, 0)
@@ -58,3 +63,8 @@ async def http():
 def adapters(http):
     kw = dict(base_url=SIM, client=http, timeout_s=0.3)
     return KwirsAdapter(**kw), VioAdapter(**kw), FrscAdapter(**kw)
+
+
+OFFICER = {"X-Bridger-Role": "officer"}
+ADMIN = {"X-Bridger-Role": "admin"}
+CITIZEN = {"X-Bridger-Role": "citizen"}

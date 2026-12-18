@@ -1,0 +1,72 @@
+Started INV-20261218-FEB3CB for DRV-DEMO-001: AI investigation (LLM tool calling)
+#01 DECISION    LLM  | LLM investigation with anthropic/claude-haiku-5.5 (fallback qwen/qwen3-coder)
+#02 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1735 ms  tokens 4636/61  | Requested get_licence_application
+#03 TOOL_CALL   get_licence_application({"application_id":"DRV-DEMO-001"})
+#04 TOOL_RESULT get_licence_application -> OK (15 ms)  | FRSC DRV-DEMO-001: stage PAYMENT_VERIFICATION, payment PENDING, ref KWIRS-PAY-0001
+#05 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1188 ms  tokens 4838/168  | Requested get_revenue_record, compare_identifiers
+#06 TOOL_CALL   get_revenue_record({"application_id":"DRV-DEMO-001"})
+#07 TOOL_RESULT get_revenue_record -> OK (16 ms)  | KW-IRS DRV-DEMO-001: KWIRS-PAY-0001 CONFIRMED NGN 13500
+#08 TOOL_CALL   compare_identifiers({"application_id":"DRV-DEMO-001"})
+#09 TOOL_RESULT compare_identifiers -> PENDING_SYNC (0 ms)  | Exact match check DRV-DEMO-001: PENDING_SYNC
+#10 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2484 ms  tokens 5339/285  | Requested apply_authorised_sandbox_reconciliation
+#11 TOOL_CALL   apply_authorised_sandbox_reconciliation({"application_id":"DRV-DEMO-001","justification":"KWIRS-PAY-0001 CONFIRMED at KW-IRS; exact ref, amount (NGN 13500) a...)
+#12 TOOL_RESULT apply_authorised_sandbox_reconciliation -> WRITE_FAILED (47 ms)  | Policy ALLOW for DRV-DEMO-001, FRSC write REJECTED
+#13 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1266 ms  tokens 5651/175  | Requested reverify_records
+#14 TOOL_CALL   reverify_records({"application_id":"DRV-DEMO-001"})
+#15 TOOL_RESULT reverify_records -> PENDING_SYNC (32 ms)  | Reverified DRV-DEMO-001: payment PENDING_SYNC, competency CONFIRMED
+#16 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2797 ms  tokens 5884/318  | Requested get_workflow_status
+#17 TOOL_CALL   get_workflow_status({"application_id":"DRV-DEMO-001"})
+#18 TOOL_RESULT get_workflow_status -> PENDING_SYNC (16 ms)  | Workflow DRV-DEMO-001: PENDING_SYNC, blocking FRSC
+#19 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2688 ms  tokens 6176/575  | Requested create_resolution_case
+#20 TOOL_CALL   create_resolution_case({"application_id":"DRV-DEMO-001","category":"PAYMENT_SYNC","assigned_agency":"FRSC","summary":"KWIRS-PAY-0001 CONFIRM...)
+#21 TOOL_RESULT create_resolution_case -> CREATED (31 ms)  | Opened case CASE-20261218-63E2CD PAYMENT_SYNC -> FRSC
+#22 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  1203 ms  tokens 6637/202  | Requested route_case_to_agency
+#23 TOOL_CALL   route_case_to_agency({"case_id":"CASE-20261218-63E2CD","agency":"FRSC","note":"FRSC must set payment_verification PENDING -> VERIFIED for ...)
+#24 TOOL_RESULT route_case_to_agency -> ESCALATED (16 ms)  | Case CASE-20261218-63E2CD routed to FRSC (ESCALATED)
+#25 MODEL_TURN  anthropic/claude-haiku-5.5  TOOL_CALLS  2015 ms  tokens 6891/451  | Requested generate_report
+#26 TOOL_CALL   generate_report({"status":"PENDING_SYNC","blocking_agency":"FRSC","recommended_action":"FRSC to review case CASE-20261218-63E2CD and ...)
+#27 TOOL_RESULT generate_report -> RECORDED (0 ms)  | Verdict PENDING_SYNC, blocking FRSC
+
+Investigation INV-20261218-FEB3CB  application DRV-DEMO-001
+Mode:     LLM  (AI investigation (LLM tool calling))
+Model:    anthropic/claude-haiku-5.5
+Status:   COMPLETED   duration 17157 ms   model turns 8   tool calls 9
+Tokens:   prompt 46052  completion 2235  total 48287  cost_usd 0.005723
+Verdict:
+  status             PENDING_SYNC
+  blocking_agency    FRSC
+  recommended_action FRSC to review case CASE-20261218-63E2CD and set payment_verification PENDING -> VERIFIED for DRV-DEMO-001 (KWIRS-PAY-0001, NGN 13500). The sandbox write returned 403 FORBIDDEN, so FRSC must apply it. Then re-run reverify_records.
+  evidence_refs      FRSC:DRV-DEMO-001, KWIRS:DRV-DEMO-001, KWIRS-PAY-0001, CASE-20261218-63E2CD
+  case_id            CASE-20261218-63E2CD
+  summary            Payment KWIRS-PAY-0001 (NGN 13500) is CONFIRMED at KW-IRS and matches FRSC exactly, but FRSC still shows PENDING. The policy allowed the sync, yet FRSC rejected the write (403), so nothing changed. Case routed to FRSC; VIO competency is CONFIRMED.
+  deterministic check PENDING_SYNC / FRSC  agrees=True
+
+Raw verdict JSON:
+{
+  "status": "PENDING_SYNC",
+  "blocking_agency": "FRSC",
+  "recommended_action": "FRSC to review case CASE-20261218-63E2CD and set payment_verification PENDING -> VERIFIED for DRV-DEMO-001 (KWIRS-PAY-0001, NGN 13500). The sandbox write returned 403 FORBIDDEN, so FRSC must apply it. Then re-run reverify_records.",
+  "evidence_refs": [
+    "FRSC:DRV-DEMO-001",
+    "KWIRS:DRV-DEMO-001",
+    "KWIRS-PAY-0001",
+    "CASE-20261218-63E2CD"
+  ],
+  "summary": "Payment KWIRS-PAY-0001 (NGN 13500) is CONFIRMED at KW-IRS and matches FRSC exactly, but FRSC still shows PENDING. The policy allowed the sync, yet FRSC rejected the write (403), so nothing changed. Case routed to FRSC; VIO competency is CONFIRMED.",
+  "application_id": "DRV-DEMO-001",
+  "case_id": "CASE-20261218-63E2CD",
+  "reconciliation_applied": false,
+  "reverified": true,
+  "retry_jobs": [],
+  "bridger_tracked_stage": null,
+  "deterministic_check": {
+    "status": "PENDING_SYNC",
+    "blocking_agency": "FRSC",
+    "conflict_type": null,
+    "recommended_action": "Payment confirmed at KW-IRS with exact match; FRSC payment verification can be synced by the policy-checked sandbox action.",
+    "case_category": "PAYMENT_SYNC"
+  },
+  "agrees_with_deterministic_check": true,
+  "mode": "LLM",
+  "label": "AI investigation (LLM tool calling)"
+}

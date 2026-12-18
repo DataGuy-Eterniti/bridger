@@ -6,7 +6,7 @@ import json
 
 from fastapi import APIRouter, Query
 
-from .common import apply_fault, connect, envelope, seed_dir
+from .common import health as _health, apply_fault, connect, envelope, seed_dir
 
 AGENCY = "vio"
 router = APIRouter(prefix="/vio", tags=["VIO sandbox"])
@@ -52,3 +52,8 @@ async def list_inspections(application_id: str = Query(...)):
         )
         rows = [dict(r) for r in cur.fetchall()]
     return envelope(AGENCY, application_id, rows)
+
+
+@router.get("/health")
+async def health():
+    return _health(AGENCY)

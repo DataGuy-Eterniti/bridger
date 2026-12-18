@@ -50,3 +50,12 @@ class FrscAdapter(BaseAdapter):
 
     async def get_application(self, application_id: str) -> AgencyResult:
         return await self._fetch(f"/applications/{path_segment(application_id)}", None, _one_of(FrscApplication))
+
+    async def update_payment_verification(self, application_id: str, reason: str, actor: str,
+                                          token: str) -> AgencyResult:
+        """The ONLY write Bridger can make: PENDING -> VERIFIED. Callers must have a policy ALLOW first."""
+        return await self._fetch(
+            f"/applications/{path_segment(application_id)}/payment-verification", None, _one_of(FrscApplication),
+            method="PATCH", json={"status": "VERIFIED", "reason": reason[:500], "actor": actor[:100]},
+            headers={"X-Bridger-Service-Token": token}, reject_statuses=(403, 409),
+        )
