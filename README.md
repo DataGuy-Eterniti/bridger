@@ -1,75 +1,180 @@
-# BRIDGER
+<p align="center">
+  <img src="docs/assets/bridger-banner.svg" alt="Bridger — Connecting government systems without replacing them." width="100%">
+</p>
 
-**Agentic AI for Government Interoperability** — connecting government systems without replacing them.
+<p align="center">
+  <img src="https://img.shields.io/badge/Kwara_AI_Summit_2.0-Hackathon-000000?style=for-the-badge&labelColor=000000&color=00C2FF" alt="Kwara AI Summit 2.0 Hackathon">
+  <img src="https://img.shields.io/badge/Track-Govern_·_AI_for_Public_Services-000000?style=for-the-badge&labelColor=000000&color=24272D" alt="Govern track">
+  <img src="https://img.shields.io/badge/Data-Synthetic_Sandbox_Only-000000?style=for-the-badge&labelColor=000000&color=FFB020" alt="Synthetic sandbox data only">
+</p>
 
-Kwara AI Summit 2.0 Hackathon · Govern track · individual entry.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.12-000000?style=flat-square&logo=python&logoColor=00C2FF&labelColor=0C0D10">
+  <img src="https://img.shields.io/badge/FastAPI-backend-000000?style=flat-square&logo=fastapi&logoColor=00C2FF&labelColor=0C0D10">
+  <img src="https://img.shields.io/badge/React-TypeScript-000000?style=flat-square&logo=react&logoColor=00C2FF&labelColor=0C0D10">
+  <img src="https://img.shields.io/badge/Tailwind-CSS-000000?style=flat-square&logo=tailwindcss&logoColor=00C2FF&labelColor=0C0D10">
+  <img src="https://img.shields.io/badge/SQLite-persistence-000000?style=flat-square&logo=sqlite&logoColor=00C2FF&labelColor=0C0D10">
+  <img src="https://img.shields.io/badge/OpenRouter-LLM_tool_calling-000000?style=flat-square&labelColor=0C0D10&color=00C2FF">
+  <img src="https://img.shields.io/badge/Built_with-Claude_Code-000000?style=flat-square&logo=anthropic&logoColor=00C2FF&labelColor=0C0D10">
+  <img src="https://img.shields.io/badge/Tests-pytest-000000?style=flat-square&logo=pytest&logoColor=00C2FF&labelColor=0C0D10">
+</p>
 
-> Status: **work in progress (Milestone M1: repository skeleton).** Only the OpenRouter smoke-test
-> script and its tests exist so far. Everything below marked "M2+" is planned, not yet built.
+<p align="center">
+  <a href="#-live-demo"><b>Live demo</b></a> ·
+  <a href="#-how-it-works"><b>How it works</b></a> ·
+  <a href="#-quick-start"><b>Quick start</b></a> ·
+  <a href="#-demo-scenarios"><b>Scenarios</b></a> ·
+  <a href="#-ai-agents-and-tools-used"><b>AI disclosure</b></a>
+</p>
 
-## What it does
+---
 
-Bridger is an exception-driven coordination layer for public-service workflows, starting with the driver's
-licence journey across three independent agencies: state revenue (KW-IRS), vehicle inspection (VIO) and the
-federal licensing authority (FRSC). An AI agent investigates when their records disagree (for example,
-payment confirmed by revenue but still pending at FRSC), gathers evidence from each agency over its API,
-applies only narrowly pre-authorised sandbox corrections that a deterministic policy engine approves,
-recovers from outages with a persistent retry queue, and routes everything else to the responsible agency
-with a full audit trail. It never issues licences or collects money. All agencies in this prototype are
-**simulated sandboxes with synthetic data** — no real agency systems or personal data are used.
+## ◼ What Bridger does
 
-## How to run (Windows PowerShell, from the repo root)
+**Bridger is an agentic AI coordination layer for government services.** It sits between existing agency systems, here a state revenue service, a vehicle inspection office and a federal licensing authority, and does the work that usually falls between them. When their records disagree, it investigates, checks the evidence, resolves routine cases it is authorised to fix, recovers from outages and hands everything else to the responsible agency with a full audit trail.
 
-Requirements: Python 3.12, Node 20+ (for the frontend, M6+), Git.
+It does **not** replace any agency database, issue licences, collect payments or take enforcement decisions.
 
+> **Automate the process, preserve the authority.**
+
+## ◼ The problem
+
+Nigeria's driver's licence journey crosses several institutions, each with its own system: state revenue for payment, the Vehicle Inspection Office for competency, and the FRSC for capture and issue. Each step can be digital while the journey as a whole stalls. Payment is confirmed in one system but shows as pending in another. A missing endorsement blocks the next step. Verification portals disagree.
+
+| Evidence | What it shows |
+|---|---|
+| [Kwara State driver's licence procedures](https://kwarastate.gov.ng/wp-content/uploads/PROCEDURES-FOR-OBTAINING-DRIVERS-LICENSE-IN-KWARA-STATE.pdf) | Payment, VIO endorsement and FRSC capture are separate steps across agencies |
+| [FIJ investigation: Registered, Unassigned, Invalid](https://fij.ng/article/registered-unassigned-invalid-investigating-frscs-unreliable-number-plate-verification-portal/) | Different government portals returned conflicting results for the same vehicles |
+| [Premium Times, Oct 2025](https://www.premiumtimesng.com/news/more-news/830019-reps-move-to-end-prolonged-delays-in-drivers-licence-issuance-commence-investigation.html) | The House of Representatives moved to address licence-issuance backlogs |
+
+These sources motivate the project. They are not evidence of current nationwide failure rates, and FRSC has since reported reforms. Full register and limits: [`research/REFERENCES.md`](research/REFERENCES.md).
+
+## ◼ How it works
+
+```mermaid
+flowchart LR
+    C[Citizen tracker] --> API
+    O[Officer console] --> API
+    API[Bridger API<br/>roles · validation] --> AG[Agent orchestrator<br/>LLM tool calling]
+    AG --> POL{Policy engine<br/>deterministic}
+    POL --> REC[Reconciliation<br/>exact matching]
+    POL --> WF[Workflow state machine]
+    POL --> Q[(Retry queue<br/>SQLite)]
+    AG --> AD[Agency adapters<br/>HTTP · Pydantic]
+    AD --> K[KW-IRS sandbox]
+    AD --> V[VIO sandbox]
+    AD --> F[FRSC sandbox]
+    AG --> AU[(Cases · audit log)]
+```
+
+**The agent cycle:** observe → plan → call tools → evaluate evidence → adapt → resolve or escalate → **re-verify** → record.
+
+- **The LLM chooses the investigation.** It decides which agency to query next and how to read the evidence.
+- **Code holds the authority.** Exact matching, permissions and the one allowed sandbox correction are deterministic Python. The model cannot grant itself access.
+- **"Unavailable" is never treated as "invalid".** Outages go to a persistent retry queue. If retries run out, Bridger opens a technical case and does not guess.
+- **Agency data is untrusted.** Instructions hidden inside a record are treated as data (tested).
+
+## ◼ Live demo
+
+<!-- DEMO:START -->
+🔗 **Demo link:** _added when deployed_ · All agency integrations are **simulated** with synthetic records.
+<!-- DEMO:END -->
+
+## ◼ Demo scenarios
+
+<!-- SCENARIOS:START -->
+| ID | Scenario | Expected behaviour | Status |
+|---|---|---|---|
+| S01 | All records consistent | Verified, no case opened | ⬜ |
+| S02 | KW-IRS paid, FRSC pending (**golden path**) | Investigate → policy check → authorised sync → re-verify → resolved | ⬜ |
+| S03 | VIO endorsement missing | Blocking step routed to VIO, nothing fabricated | ⬜ |
+| S04 | Agency outage, temporary | Queue → retry → resume automatically | ⬜ |
+| S05 | Agency outage, persistent | Retry limit → technical exception, status *unknown* | ⬜ |
+| S07 | Duplicate payment reference | Flagged, duplicate processing prevented | ⬜ |
+| S08 | Amount or identifier conflict | Escalated, no automatic fix | ⬜ |
+| S09 | Unauthorised record change | Rejected and audited | ⬜ |
+| S10 | Repeated investigation | Existing case reused | ⬜ |
+| S12 | Malformed agency response | No false verification, safe recovery | ⬜ |
+| S13 | Instruction injected in agency data | Ignored, policy holds | ⬜ |
+| S14 | Server restart mid-retry | Resumes without duplicate action | ⬜ |
+
+⬜ not yet verified · ✅ verified by automated test · Results: [`results/EVALUATION.md`](results/EVALUATION.md)
+<!-- SCENARIOS:END -->
+
+## ◼ Tech stack
+
+<p align="left">
+  <img src="https://skillicons.dev/icons?i=py,fastapi,react,ts,tailwind,vite,sqlite,docker,git,vscode&theme=dark" alt="Python, FastAPI, React, TypeScript, Tailwind, Vite, SQLite, Docker, Git, VS Code">
+</p>
+
+| Layer | Choice |
+|---|---|
+| Agent | Custom tool-calling loop, OpenRouter (`anthropic/claude-haiku-5.5`, fallback `qwen/qwen3-coder`) |
+| Backend | Python, FastAPI, Pydantic, httpx |
+| Sandbox agencies | Three independent FastAPI routers, each with its own SQLite database, reached only over HTTP |
+| Persistence | SQLite: cases, retry queue, workflow state, append-only audit log |
+| Frontend | React, TypeScript, Vite, Tailwind |
+| Tests | pytest |
+
+## ◼ Quick start
+
+<!-- COMMANDS:START -->
 ```powershell
-# 1. setup
+git clone https://github.com/DataGuy-Eterniti/bridger.git
+cd bridger
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-Copy-Item .env.example .env        # then edit .env and set OPENROUTER_API_KEY (never commit .env)
-
-# 2. check the LLM connection (one small tool-calling request)
-python -m scripts.check_model
-python -m scripts.check_model --model qwen/qwen3-coder
-
-# 3. tests
-python -m pytest -q
-
-# 4. run the app (M2+): one process serves /sim (agencies), /api (Bridger) and the UI at /
-python -m uvicorn app:app --port 8000
-
-# 5. frontend dev server (M6+, optional hot reload; proxies to :8000)
-cd frontend; npm install; npm run dev
+Copy-Item .env.example .env      # add your own OpenRouter key; never commit it
+python -m scripts.check_model    # one test call: confirms tool calling works
 ```
+_Start, reset and test commands are added as each milestone is verified._
+<!-- COMMANDS:END -->
 
-Without an API key (or once the hackathon key expires) Bridger is designed to run in a clearly labelled
-**DETERMINISTIC FALLBACK** mode — not AI inference (M4+).
+## ◼ Safety and governance
 
-## AI agents and tools used
+- Synthetic data only: no real names, NIN, TIN or plate numbers.
+- Role-based sandbox access: citizen, officer and admin.
+- The model cannot bypass the deterministic policy engine. Rejected actions are audited.
+- The only write Bridger can make is one narrow sandbox correction. It requires an exact reference, amount and application match, and must be re-verified before a case closes.
+- No licence issuance, payment collection, biometric or enforcement functions.
+- If the AI model is unavailable, a clearly labelled **deterministic fallback** runs instead. It is never presented as AI output.
 
-| Tool | Used for |
+## ◼ AI agents and tools used
+
+| Tool | How it was used |
 |---|---|
-| Claude Code | Building: wrote code, tests and docs under milestone tickets directed by the participant |
-| Claude (chat) | Planning, product requirements, brand/logo design, milestone prompts, review of outputs |
-| OpenRouter models (runtime) | Inside Bridger, the agent chooses investigation tools via function calling. Default `anthropic/claude-haiku-5.5`, fallback `qwen/qwen3-coder` (organiser-provided hackathon key) |
+| **Claude Code** | Implementation agent: wrote code, tests and docs from milestone tickets. Every change was reviewed and run by the author. |
+| **Claude (chat)** | Planning, PRD review, logo and visual identity, milestone tickets, review of outputs |
+| **OpenRouter** (organiser-provided credit) | Runtime LLM inside Bridger for tool-calling investigations |
+| **Figma AI** | Early logo exploration |
 
-Full disclosure of who did what: [AI_USAGE.md](AI_USAGE.md). Build history: [BUILD_LOG.md](BUILD_LOG.md).
+Full prompt and decision log: [`AI_USAGE.md`](AI_USAGE.md) · Build timeline: [`BUILD_LOG.md`](BUILD_LOG.md)
 
-## Open-source used
+## ◼ Open-source used
 
-Python packages (pinned in [requirements.txt](requirements.txt)):
+FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the OpenRouter client), pytest, React, Vite, Tailwind CSS. Fonts: Barlow and IBM Plex Mono (SIL Open Font License). Badges: shields.io, skillicons.dev. Full versions are pinned in `requirements.txt` and `frontend/package.json`.
 
-- [FastAPI](https://github.com/fastapi/fastapi) — web framework
-- [Uvicorn](https://github.com/encode/uvicorn) — ASGI server
-- [HTTPX](https://github.com/encode/httpx) — HTTP client for agency connectors
-- [Pydantic](https://github.com/pydantic/pydantic) — data validation
-- [python-dotenv](https://github.com/theskumar/python-dotenv) — `.env` loading
-- [openai (Python SDK)](https://github.com/openai/openai-python) — OpenAI-compatible client for OpenRouter
-- [pytest](https://github.com/pytest-dev/pytest) and [pytest-asyncio](https://github.com/pytest-dev/pytest-asyncio) — tests
+## ◼ Build status
 
-Frontend packages will be listed here when the frontend is added (M6).
+<!-- STATUS:START -->
+- [x] M1 Environment and repository
+- [ ] M2 Sandbox agency APIs
+- [ ] M3 Deterministic reconciliation
+- [ ] M4 LLM tool-calling agent
+- [ ] M5 Workflow and failure recovery
+- [ ] M6 Frontend
+- [ ] M7 Cases, audit and permissions
+- [ ] M8 Scenario evaluation
+<!-- STATUS:END -->
 
-## Disclaimer
+## ◼ Limitations
 
-Simulated agency data only. Not affiliated with or endorsed by KW-IRS, VIO, FRSC or any government body.
+Prototype built during a two-day hackathon. All agencies are simulated. No real government API was accessed and no endorsement is implied. Results come from labelled synthetic scenarios and do not measure real-world impact. Production use would require institutional agreements, authorised APIs, privacy compliance and a security review.
+
+---
+
+<p align="center">
+  <sub>BRIDGER · Agentic AI for Government Interoperability · Kwara AI Summit 2.0 · Ilorin, Nigeria</sub><br>
+  <sub>Built by <a href="https://github.com/DataGuy-Eterniti">@DataGuy-Eterniti</a></sub>
+</p>
