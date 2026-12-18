@@ -38,7 +38,7 @@ no other agents committing.
 ```
 browser ── frontend (React + Vite + TS + Tailwind), REST + polling
         │
-ONE FastAPI process (app.py at repo root) on $PORT (default 8000)
+ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   │
   ├─ /            built React frontend (frontend/dist) served as static files
   │                 (local dev: Vite on :5173, proxies /api and /sim to :8000)
@@ -54,7 +54,7 @@ ONE FastAPI process (app.py at repo root) on $PORT (default 8000)
   │   └─ api/           REST routes
   │         │  real HTTP calls to SANDBOX_URL (locally http://127.0.0.1:8000/sim)
   │         ▼
-  └─ /sim         sandbox agencies (simulations/)
+  └─ /sim         sandbox agencies (simulations/app.py: sim_app)
       ├─ /sim/kwirs/...  own router, own SQLite: data/sim_kwirs.db
       ├─ /sim/vio/...    own router, own SQLite: data/sim_vio.db
       ├─ /sim/frsc/...   own router, own SQLite: data/sim_frsc.db
@@ -66,6 +66,18 @@ ONE FastAPI process (app.py at repo root) on $PORT (default 8000)
   handoff §7: "isolated service modules with distinct databases are acceptable if REST calls remain functional").
   Bridger must reach them only over HTTP via `SANDBOX_URL`, never by importing their code or opening their
   DB files. (Same process is a hosting decision; the HTTP boundary is kept so agencies stay swappable.)
+
+## Sandbox and connector contracts (built in M2–M3; keep stable)
+
+- Every sandbox response is an envelope `{source, record_ref, retrieved_at, data}` (404s add `error`).
+  KW-IRS `transaction_ref` is not unique (S07 seed reuses `KWIRS-PAY-0004`), so KW-IRS lookups return lists.
+- FRSC PATCH `.../payment-verification` allows only PENDING→VERIFIED, needs `X-Bridger-Service-Token`
+  (403 otherwise; 409 on a bad transition) and changes only `payment_verification` + `updated_at`.
+- Faults: `POST /sim/admin/faults {agency, mode, count}`; `SIM_TIMEOUT_S` / `SIM_SLOW_S` tune the delays.
+  `BRIDGER_DATA_DIR` relocates the .db files (tests use a temp dir).
+- Adapters (`backend/connectors`) return `AgencyResult`; outcome OK | NOT_FOUND | UNAVAILABLE | MALFORMED.
+  Reconciliation (`backend/reconciliation`) is pure: `compare_payment`, `detect_duplicate_payment_ref`,
+  `check_inspection`. Bridger never imports `simulations` except `backend/app.py` mounting it and seeding it.
 
 ## Deployment (participant decision, 18 Dec 13:30)
 
@@ -178,9 +190,9 @@ Copy-Item .env.example .env                            # then put the real key i
 python -m scripts.check_model                          # one OpenRouter tool-call smoke test
 python -m scripts.check_model --model qwen/qwen3-coder # test the fallback model
 
-# run: ONE process serves /sim, /api and the built frontend at /   (app.py arrives in M2)
-python -m uvicorn app:app --port 8000                  # terminal 1
-python -m scripts.reset_demo                           # reseed everything (M2+)
+# run: ONE process serves /sim and /api (built frontend at / from M6)
+python -m uvicorn backend.app:app --port 8000          # terminal 1 (or: python -m backend.app, uses $PORT)
+python -m scripts.reset_demo                           # reseed sandbox + clear faults (app must be running)
 python -m pytest -q                                    # tests
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)
@@ -188,5 +200,5 @@ cd frontend; npm install; npm run dev                  # terminal 2 -> http://lo
 # production build served by FastAPI at /
 cd frontend; npm run build                             # outputs frontend/dist
 ```
-Paths: entrypoint `app.py` (repo root), Bridger core `backend/`, agencies `simulations/`, scripts `scripts/`,
+Paths: entrypoint `backend/app.py`, Bridger core `backend/`, agencies `simulations/`, scripts `scripts/`,
 tests `tests/`, databases `data/*.db` (git-ignored), synthetic seed files `data/synthetic/`.

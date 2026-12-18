@@ -1,0 +1,52 @@
+"""One adapter per agency. All reach the sandbox over HTTP at SANDBOX_URL."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .base import BaseAdapter, path_segment
+from .models import AgencyResult, FrscApplication, KwirsPayment, VioInspection
+
+
+def _list_of(model):
+    def parse(data: Any):
+        if not isinstance(data, list):
+            raise TypeError("expected a list")
+        return [model.model_validate(item) for item in data]
+    return parse
+
+
+def _one_of(model):
+    def parse(data: Any):
+        if not isinstance(data, dict):
+            raise TypeError("expected an object")
+        return model.model_validate(data)
+    return parse
+
+
+class KwirsAdapter(BaseAdapter):
+    agency = "KWIRS"
+    prefix = "kwirs"
+
+    async def get_payment(self, transaction_ref: str) -> AgencyResult:
+        """All KW-IRS rows for a reference (more than one means the reference is reused)."""
+        return await self._fetch(f"/payments/{path_segment(transaction_ref)}", None, _list_of(KwirsPayment))
+
+    async def get_payments_for_application(self, application_id: str) -> AgencyResult:
+        return await self._fetch("/payments", {"application_id": application_id}, _list_of(KwirsPayment))
+
+
+class VioAdapter(BaseAdapter):
+    agency = "VIO"
+    prefix = "vio"
+
+    async def get_inspections(self, application_id: str) -> AgencyResult:
+        return await self._fetch("/inspections", {"application_id": application_id}, _list_of(VioInspection))
+
+
+class FrscAdapter(BaseAdapter):
+    agency = "FRSC"
+    prefix = "frsc"
+
+    async def get_application(self, application_id: str) -> AgencyResult:
+        return await self._fetch(f"/applications/{path_segment(application_id)}", None, _one_of(FrscApplication))

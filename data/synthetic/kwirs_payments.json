@@ -1,0 +1,14 @@
+{
+  "_comment": "Synthetic KW-IRS sandbox payments. Fake names, synthetic references. No real personal data.",
+  "payments": [
+    {"transaction_ref": "KWIRS-PAY-0001", "application_id": "DRV-DEMO-001", "payer_name": "Tolu Sample", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-10T09:14:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0002", "application_id": "DRV-DEMO-002", "payer_name": "Amina Testcase", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-09T11:02:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0003", "application_id": "DRV-DEMO-003", "payer_name": "Chidi Placeholder", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-11T14:40:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0004", "application_id": "DRV-DEMO-004", "payer_name": "Bisi Fictional", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-12T10:05:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0004", "application_id": "DRV-DEMO-009", "payer_name": "Kunle Dummy", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-12T10:07:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0005", "application_id": "DRV-DEMO-005", "payer_name": "Ngozi Mockdata", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-13T08:30:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0006", "application_id": "DRV-DEMO-006", "payer_name": "Femi Synthetic", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-13T12:12:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0007", "application_id": "DRV-DEMO-007", "payer_name": "Hauwa Example", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-14T09:45:00+01:00"},
+    {"transaction_ref": "KWIRS-PAY-0008", "application_id": "DRV-DEMO-008", "payer_name": "Emeka Fixture", "amount_ngn": 13500, "purpose": "DRIVERS_LICENCE_FEE", "status": "CONFIRMED", "paid_at": "2026-12-14T15:20:00+01:00"}
+  ]
+}

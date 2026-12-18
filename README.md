@@ -127,8 +127,16 @@ python -m venv .venv
 pip install -r requirements.txt
 Copy-Item .env.example .env      # add your own OpenRouter key; never commit it
 python -m scripts.check_model    # one test call: confirms tool calling works
+
+# run: one process serves the sandbox agencies at /sim and the Bridger API at /api
+python -m uvicorn backend.app:app --port 8000
+#   http://localhost:8000/api/health    http://localhost:8000/sim/docs (simulated agency APIs)
+
+# in a second terminal (venv active)
+python -m scripts.reset_demo     # reseed all sandbox agencies and clear injected faults
+python -m pytest -q              # run the test suite (no server needed)
 ```
-_Start, reset and test commands are added as each milestone is verified._
+_The sandbox seeds itself on first start. More commands are added as each milestone is verified._
 <!-- COMMANDS:END -->
 
 ## ◼ Safety and governance
@@ -159,8 +167,8 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 
 <!-- STATUS:START -->
 - [x] M1 Environment and repository
-- [ ] M2 Sandbox agency APIs
-- [ ] M3 Deterministic reconciliation
+- [x] M2 Sandbox agency APIs
+- [x] M3 Deterministic reconciliation
 - [ ] M4 LLM tool-calling agent
 - [ ] M5 Workflow and failure recovery
 - [ ] M6 Frontend
