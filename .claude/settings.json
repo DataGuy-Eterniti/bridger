@@ -1,0 +1,10 @@
+{
+  "includeCoAuthoredBy": false,
+  "permissions": {
+    "deny": [
+      "Bash(git push:*)",
+      "Read(./backend/.env)",
+      "Read(./.env)"
+    ]
+  }
+}

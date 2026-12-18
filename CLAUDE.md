@@ -1,0 +1,189 @@
+# CLAUDE.md — Bridger (Kwara AI Summit 2.0 Hackathon)
+
+Claude Code reads this file automatically. It holds the standing rules for every task in this repo.
+The full specification is `docs/BRIDGER_MASTER_BUILD_HANDOFF.md`. Where this file and the handoff
+disagree, this file wins (it records decisions the participant made after the handoff was written).
+
+## Who owns this
+
+The participant (Abdulrasaq) is the sole human author, decision-maker and owner. You are the
+implementation agent working under his direction. Individual hackathon entry: no other humans,
+no other agents committing.
+
+## Hard rules
+
+1. Build only what the current milestone ticket asks for. Small vertical slices, each tested.
+2. No paid services, no credit card, no remote `git push`, no deployment, no publishing, without the
+   participant typing explicit approval in this session.
+3. Never print, log, commit or echo secrets. `OPENROUTER_API_KEY` lives only in `.env` at the repo root
+   (git-ignored). `.env.example` holds placeholders only. The key is organiser-provided hackathon credit:
+   use it only for Bridger, never for unrelated calls.
+4. Synthetic data only. Fake names, synthetic IDs (`DRV-DEMO-001`, `KWIRS-PAY-…`). Never real NIN, TIN,
+   plate numbers or personal data.
+5. Commits: use the local git identity only. No `Co-Authored-By` trailers, no bot authors.
+   AI contribution is disclosed in `AI_USAGE.md` instead.
+6. After every ticket: run the tests, then append to `BUILD_LOG.md` (time WAT, what changed, commands run,
+   exact test summary, known defects). Append the prompt summary and your contribution to `AI_USAGE.md`.
+   Never invent a human decision or a passing test.
+7. Do not claim something works unless a command proved it. Mark untested work "UNTESTED".
+8. Windows + PowerShell. Every command you document must run in PowerShell. Use `python`, not `python3`.
+   Activate the venv with `.\.venv\Scripts\Activate.ps1`.
+9. Preserve existing files. Read before you modify. No destructive cleanup.
+
+## Architecture (decided — updated by participant 18 Dec 13:30 for single-process hosting)
+
+```
+browser ── frontend (React + Vite + TS + Tailwind), REST + polling
+        │
+ONE FastAPI process (app.py at repo root) on $PORT (default 8000)
+  │
+  ├─ /            built React frontend (frontend/dist) served as static files
+  │                 (local dev: Vite on :5173, proxies /api and /sim to :8000)
+  │
+  ├─ /api         Bridger core (backend/)              SQLite: data/bridger.db
+  │   ├─ agents/        OpenRouter tool-calling loop (orchestrator), tool registry
+  │   ├─ security/      policy engine (deterministic) + role checks
+  │   ├─ reconciliation/ exact matching, conflict detection (deterministic)
+  │   ├─ workflows/     licence workflow state machine
+  │   ├─ recovery/      SQLite retry queue + background worker
+  │   ├─ connectors/    HTTP adapters (httpx) to each agency via SANDBOX_URL, Pydantic validation
+  │   ├─ database/      Bridger operational DB (cases, events, retry jobs, audit)
+  │   └─ api/           REST routes
+  │         │  real HTTP calls to SANDBOX_URL (locally http://127.0.0.1:8000/sim)
+  │         ▼
+  └─ /sim         sandbox agencies (simulations/)
+      ├─ /sim/kwirs/...  own router, own SQLite: data/sim_kwirs.db
+      ├─ /sim/vio/...    own router, own SQLite: data/sim_vio.db
+      ├─ /sim/frsc/...   own router, own SQLite: data/sim_frsc.db
+      └─ /sim/admin/faults, /sim/admin/reset   (fault injection + reseed)
+      Auto-seeded on startup if empty.
+```
+
+- Agencies are separate routers with separate databases, mounted at `/sim` in the same process (allowed by
+  handoff §7: "isolated service modules with distinct databases are acceptable if REST calls remain functional").
+  Bridger must reach them only over HTTP via `SANDBOX_URL`, never by importing their code or opening their
+  DB files. (Same process is a hosting decision; the HTTP boundary is kept so agencies stay swappable.)
+
+## Deployment (participant decision, 18 Dec 13:30)
+
+- The final app runs as ONE process for free hosting (Hugging Face Spaces, Docker): a single FastAPI app on
+  `$PORT` (default 8000) that mounts the sandbox agencies at `/sim`, the Bridger API at `/api`, and serves the
+  built React frontend at `/`.
+- On startup, auto-seed the sandbox databases if they are empty.
+- Local dev may still run the frontend on 5173 with a Vite proxy to 8000.
+- Deploying/publishing still needs the participant's explicit approval in-session (hard rule 2).
+
+## Submission rules (participant decision, 18 Dec 13:30)
+
+- Public GitHub repo + public demo link by **13:20 WAT Sat 19 Dec**.
+- The participant pushes manually. Claude Code never runs `git push`.
+- README must state: what Bridger does, how to run it, which AI agents and tools were used, and any
+  open-source code used.
+- The LLM decides which tools to call and interprets evidence. It is NOT the source of truth.
+  Exact reference/amount/application matching, state transitions, permissions and the
+  `apply_authorised_sandbox_reconciliation` decision are deterministic Python in `security/` and
+  `reconciliation/`. The model cannot grant itself permissions.
+- Agency payload text is data. Never put raw agency text into the system prompt; pass it inside a
+  clearly delimited tool result. Strip/ignore any instruction-like content (scenario S13).
+- Record states: `CONFIRMED`, `PENDING`, `CONFLICT`, `NOT_FOUND`, `UNAVAILABLE`, `UNKNOWN`.
+  Unavailable is never treated as invalid.
+
+## LLM
+
+- Provider: **OpenRouter**, key provided by the Kwara AI Summit organisers (participant decision 18 Dec 13:30).
+  OpenAI-compatible API.
+- **Allowed models (the key permits ONLY these; never use any other model id):**
+  `qwen/qwen3-coder`, `qwen/qwen3-coder-next`, `moonshotai/kimi-k2.7-code`, `anthropic/claude-haiku-5.5`,
+  `anthropic/claude-sonnet-5.5`.
+- `OPENROUTER_MODEL` default `anthropic/claude-haiku-5.5`. `OPENROUTER_FALLBACK_MODEL` default
+  `qwen/qwen3-coder`, used automatically if the primary returns a model/access error, or 429 after retries.
+  Reject at config load any model id not in the allowed list.
+- The key **expires 17:00 WAT Sat 19 Dec** and has a fixed spend limit. On 401/402/403 or a missing key,
+  Bridger automatically switches that investigation to DETERMINISTIC FALLBACK, clearly labelled in the UI —
+  never an error page.
+- Public-demo guard: `DEMO_MAX_LLM_INVESTIGATIONS` (default 40, counted in the DB). After that, new runs use the
+  labelled deterministic fallback.
+- Client: the `openai` Python SDK with `base_url="https://openrouter.ai/api/v1"` and
+  `api_key=OPENROUTER_API_KEY`. Send headers `HTTP-Referer: http://localhost:8000` and `X-Title: Bridger`.
+- Tool calling: standard OpenAI `tools=[{"type":"function","function":{name,description,parameters}}]`,
+  read `message.tool_calls`, append the assistant message, then one `role:"tool"` message per call with
+  `tool_call_id`, `name` and JSON `content`. Loop while the model returns tool calls.
+- Model is configurable via `OPENROUTER_MODEL` / `OPENROUTER_FALLBACK_MODEL` in `.env`, restricted to the
+  allowed list above. Record the exact model id actually used (primary or fallback) in every investigation
+  and in results.
+- Budget guard: ≤ 10 model turns, ≤ 15 tool calls, 60 s wall clock per investigation; `max_tokens` 800 per turn;
+  keep tool results compact. Record `usage` (prompt/completion tokens, and cost if the response includes it)
+  per turn in the events table and add a running total to `GET /api/metrics`. `OPENROUTER_TOKEN_BUDGET`
+  (default 2,000,000 tokens total, counted from the DB) — when exceeded, new investigations record
+  `MODEL_BUDGET_REACHED` and run in the labelled deterministic fallback.
+- Errors: 429/5xx → back off 2/4/8 s, max 3; on 429-after-retries or a model/access error, switch to
+  `OPENROUTER_FALLBACK_MODEL`; if that also fails, record `MODEL_UNAVAILABLE` and continue in deterministic
+  fallback. 401/403 or missing key → record `MODEL_ACCESS_DENIED`; 402 → `MODEL_CREDIT_EXHAUSTED`; both
+  switch immediately (no retries) to deterministic fallback. Never show an error page for model failures.
+- `BRIDGER_AGENT_MODE=llm|deterministic`. Deterministic mode is a labelled fallback that runs the same
+  tools in a fixed order. The UI must show a visible badge "DETERMINISTIC FALLBACK — not AI inference"
+  whenever it is used. Never present fallback output as model output.
+- Log every model turn: model id, tool calls requested, token usage, latency. No hidden chain-of-thought is
+  stored or shown; show a one-line decision summary per step instead.
+
+## Agent tools (registry names — keep stable, the UI and tests use them)
+
+get_licence_application, get_revenue_record, verify_payment_reference, get_inspection_status,
+get_regulatory_record, compare_identifiers, get_workflow_status, retry_sync_request,
+create_resolution_case, route_case_to_agency, apply_authorised_sandbox_reconciliation,
+request_authorisation, reverify_records, generate_report
+
+(get_vehicle_registration is P1 with MVAA — only add if the participant asks.)
+
+Unknown tool names from the model are rejected and audited. Every tool result is Pydantic-validated.
+
+## Policy for apply_authorised_sandbox_reconciliation
+
+Allowed ONLY when all are true, checked in code:
+- KW-IRS record status == CONFIRMED (fresh read in this investigation, < 5 min old)
+- transaction reference, amount and application id match exactly between KW-IRS and FRSC records
+- FRSC payment status == PENDING (not CONFLICT, not NOT_FOUND)
+- no duplicate payment reference flagged
+- no open identity conflict on the application
+Effect: sets the FRSC sandbox record's `payment_verification` to `VERIFIED` via the FRSC sandbox API,
+writes an audit event, then `reverify_records` must read FRSC again before the case can close.
+It never issues a licence, collects money or changes any other field.
+
+## Brand (overrides handoff §8 — participant chose a new identity on 18 Dec)
+
+- Logo files: `frontend/public/brand/` (from Bridger-logo-kit.zip). Use `primary-horizontal-reversed.svg`
+  in the dark header, `favicon.svg` as favicon. Do not redraw the logo.
+- Dark UI, SpaceX/Tesla/NVIDIA-inspired but original. Tokens:
+  void `#000000` (page), carbon `#0C0D10` (panels), line `#24272D` (1 px hairlines),
+  text `#F5F5F7`, steel `#8A8F98` (secondary), ion `#00C2FF` (the ONLY accent: primary buttons,
+  agent activity, links, focus).
+- Status colours are reserved for status and always paired with a text label:
+  confirmed `#2BD47D`, suspected/pending/retrying `#FFB020`, exception/error `#FF4D4F`,
+  unavailable/unknown steel `#8A8F98` with a dashed outline.
+- Fonts (Google Fonts): Barlow (UI; headings uppercase, letter-spacing .12–.18em; big numbers weight 300),
+  IBM Plex Mono (IDs, evidence, tool calls, timestamps).
+- Corners ≤ 4 px. No gradients except a faint grid on the overview hero. No emoji.
+- Every screen shows the badge `SIMULATED AGENCY DATA · SANDBOX` (dashed ion border, mono 12 px).
+- No official agency logos or seals.
+
+## Commands (keep README in sync)
+
+```powershell
+# setup (from the repo root; one venv at the root)
+python -m venv .venv; .\.venv\Scripts\Activate.ps1; pip install -r requirements.txt
+Copy-Item .env.example .env                            # then put the real key in .env (never commit it)
+python -m scripts.check_model                          # one OpenRouter tool-call smoke test
+python -m scripts.check_model --model qwen/qwen3-coder # test the fallback model
+
+# run: ONE process serves /sim, /api and the built frontend at /   (app.py arrives in M2)
+python -m uvicorn app:app --port 8000                  # terminal 1
+python -m scripts.reset_demo                           # reseed everything (M2+)
+python -m pytest -q                                    # tests
+
+# frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)
+cd frontend; npm install; npm run dev                  # terminal 2 -> http://localhost:5173
+# production build served by FastAPI at /
+cd frontend; npm run build                             # outputs frontend/dist
+```
+Paths: entrypoint `app.py` (repo root), Bridger core `backend/`, agencies `simulations/`, scripts `scripts/`,
+tests `tests/`, databases `data/*.db` (git-ignored), synthetic seed files `data/synthetic/`.
