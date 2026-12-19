@@ -5,6 +5,7 @@ import { AGENCY_TITLE, AuthProvider, PORTAL_PATH, useAuth } from "./auth";
 import { ThemeProvider, eventLogo, logoFor, useTheme } from "./theme";
 import Nav from "./components/Nav";
 import { Kicker, Loading, SandboxBadge } from "./components/ui";
+import { useMotionPauseWhenHidden } from "./motion";
 import Audit from "./pages/Audit";
 import CaseDetail from "./pages/CaseDetail";
 import Cases from "./pages/Cases";
@@ -121,6 +122,7 @@ function SandboxStrip() {
 
 function Shell({ children }: { children: ReactNode }) {
   const location = useLocation();
+  useMotionPauseWhenHidden(); // M6g: CSS animations pause while the tab is hidden
   const isLanding = location.pathname === "/";
   return (
     <div className="min-h-screen overflow-x-clip bg-void">

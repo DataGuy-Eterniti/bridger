@@ -82,6 +82,10 @@ export const PAIRS: [string, string, number, string][] = [
   ["secondary", "page+glow-b", 4.5, "secondary text over the teal glow (peak)"],
   ["ion", "page+glow-b", 4.5, "teal accent over the teal glow (peak)"],
   ["muted", "surface", 4.5, "unavailable chip"],
+  // M6g glass event cards: translucent surface over the page. Over a glow the backdrop lies between page and
+  // page+glow, both checked above, so the composite stays within these bounds.
+  ["text", "page+glass", 4.5, "glass card event text"],
+  ["secondary", "page+glass", 4.5, "glass card ILLUSTRATION label"],
   ["ion", "page", 3, "hero key word (large text)"],
 ];
 

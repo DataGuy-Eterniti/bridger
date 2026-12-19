@@ -4,6 +4,9 @@
 // Flow (M6c): public landing (+ Portals menu) -> login -> Bridger Ops: reset, golden path DRV-DEMO-001 (AI),
 // case detail, audit, then DRV-DEMO-003 (AI) -> sign out -> VIO portal: record the endorsement -> case resolves ->
 // public citizen tracker -> phone-width checks.
+// M6g: orbit node labels never clip (scrollWidth <= clientWidth) and node cards stay inside the orbit at 1280, 1440,
+// 1920 and 375 px; glass event cards show only at >= 1280 px and never overlap the hero copy; the page is scrolled
+// through before full-page screenshots so scroll-revealed sections are captured.
 //
 // Usage (PowerShell, app running):  cd frontend; npm run ui-check
 //   env BRIDGER_URL, UI_MODE=llm|deterministic, UI_THEME=light|dark, UI_OUT (default m6d_ui/<theme>)
@@ -16,7 +19,17 @@ const MODE = process.env.UI_MODE ?? "llm";
 const THEME = process.env.UI_THEME ?? "light";
 const OUT = new URL(`../../results/${process.env.UI_OUT ?? `m6d_ui/${THEME}`}/`, import.meta.url);
 mkdirSync(OUT, { recursive: true });
+// Scroll-reveal (M6g) only shows a section once it has entered the viewport: scroll through first.
+const revealAll = (page) => page.evaluate(async () => {
+  if (!document.querySelector("[data-reveal='pending']")) return;
+  for (let y = 0; y < document.documentElement.scrollHeight; y += Math.round(window.innerHeight * 0.6)) {
+    window.scrollTo(0, y);
+    await new Promise((r) => setTimeout(r, 60));
+  }
+  await new Promise((r) => setTimeout(r, 800));
+});
 const shot = async (page, name, fullPage = true) => {
+  if (fullPage) await revealAll(page);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(150);
   return page.screenshot({ path: new URL(`${name}.png`, OUT).pathname.replace(/^\/([A-Za-z]:)/, "$1"), fullPage });
@@ -24,6 +37,48 @@ const shot = async (page, name, fullPage = true) => {
 const log = (...a) => console.log("•", ...a);
 const squash = (t, n = 300) => t.replace(/\s+/g, " ").trim().slice(0, n);
 const overflow = (p) => p.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+// M6g: orbit labels + node bounds, glass cards placement, at one viewport width.
+async function checkLandingMotionLayout(browser, width) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  await ctx.addInitScript((t) => { try { localStorage.setItem("bridger.theme", t); } catch {} }, THEME);
+  const page = await ctx.newPage();
+  await page.goto(BASE + "/");
+  await page.getByText("Blocked requests").waitFor();
+  const orbit = page.locator("[data-orbit]");
+  await orbit.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => {
+    const o = document.querySelector("[data-orbit]").getBoundingClientRect();
+    return [...document.querySelectorAll("[data-orbit-node]")].map((n) => {
+      const b = n.getBoundingClientRect();
+      const l = n.querySelector("[data-orbit-label]");
+      return { text: l.textContent.trim(), clipped: l.scrollWidth > l.clientWidth,
+               inside: b.left >= o.left - 0.5 && b.top >= o.top - 0.5 && b.right <= o.right + 0.5 && b.bottom <= o.bottom + 0.5 };
+    });
+  });
+  const bad = r.filter((n) => n.clipped || !n.inside);
+  if (r.length !== 3 || bad.length) throw new Error(`Orbit layout at ${width}px: ${JSON.stringify(r)}`);
+  const cards = page.locator("[data-glass-card]");
+  const shown = await cards.first().isVisible();
+  if (shown !== width >= 1280) throw new Error(`Glass cards visible=${shown} at ${width}px`);
+  let clashes = [];
+  if (shown) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    clashes = await page.evaluate(() => {
+      const hero = document.querySelector("main > section");
+      const copy = [hero.querySelector("h1"), hero.querySelector("h1 + p"), ...hero.querySelectorAll("a"), hero.querySelector("ol")]
+        .filter(Boolean).map((e) => e.getBoundingClientRect());
+      const hit = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+      return [...document.querySelectorAll("[data-glass-card]")].flatMap((c, i) =>
+        copy.filter((k) => hit(c.getBoundingClientRect(), k)).map(() => `card ${i}`));
+    });
+    if (clashes.length) throw new Error(`Glass cards overlap hero copy at ${width}px: ${clashes.join(", ")}`);
+  }
+  log(`${width} px: orbit labels`, r.map((n) => n.text).join(" | "), "-> none clipped, all inside the orbit",
+      "| glass cards:", shown ? "shown, no overlap with hero copy" : "hidden");
+  await ctx.close();
+}
 
 async function signIn(page, agencyName) {
   await page.goto(BASE + "/login");
@@ -85,6 +140,7 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Can the AI change agency records?" }).click();
   log("FAQ item expanded:", await page.getByRole("button", { name: "Can the AI change agency records?" }).getAttribute("aria-expanded"));
+  for (const w of [1280, 1440, 1920, 375]) await checkLandingMotionLayout(browser, w);
 
   // 2. Ops: reset + golden path + 003
   await page.goto(BASE + "/login");

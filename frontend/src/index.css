@@ -72,6 +72,8 @@
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.06);
   --cross: rgb(14 90 99 / 0.55);
   --pulse: #0e5a63;
+  --glass: rgba(255, 255, 255, 0.62);
+  --glass-shadow: 0 8px 24px rgba(11, 35, 40, 0.08);
 }
 
 /* DARK · warm deep teal (not pure black) */
@@ -103,6 +105,8 @@
   --shadow-card: none;
   --cross: rgb(212 245 60 / 0.55);
   --pulse: #d4f53c;
+  --glass: rgba(16, 41, 45, 0.62);
+  --glass-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
 html, body, #root { background: var(--page); color: var(--text); min-height: 100%; }
@@ -136,18 +140,60 @@ html { scroll-behavior: smooth; }
     radial-gradient(38% 55% at 22% 38%, var(--glow-a), transparent 70%),
     radial-gradient(34% 50% at 78% 28%, var(--glow-b), transparent 70%); }
 .glow.faint { opacity: 0.7; height: 140%; }
+/* M6g note: the glow is deliberately NOT masked. A mask clips to the element's box, which cuts the blur spill into a
+   hard rectangle; the blobs already reach transparency (70% of their radius) well above the hero's bottom edge. */
 
 /* Grid-net background (original): mask fades it out from the centre. */
-.grid-net { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
-  -webkit-mask-image: radial-gradient(ellipse 60% 65% at 50% 45%, #000 30%, transparent 78%);
-          mask-image: radial-gradient(ellipse 60% 65% at 50% 45%, #000 30%, transparent 78%); }
+/* M6g: the radial fade is intersected with a linear fade over the bottom 25%, so the grid reaches full transparency
+   before the section's bottom framing line at any section height (no hard edge, no horizontal rule). */
+.grid-net { position: absolute; inset: 0 0 1px 0; pointer-events: none; z-index: 0; overflow: hidden;
+  -webkit-mask-image: radial-gradient(ellipse 60% 65% at 50% 45%, #000 30%, transparent 78%), linear-gradient(to bottom, #000 75%, transparent 100%);
+  -webkit-mask-composite: source-in;
+          mask-image: radial-gradient(ellipse 60% 65% at 50% 45%, #000 30%, transparent 78%), linear-gradient(to bottom, #000 75%, transparent 100%);
+          mask-composite: intersect; }
 .grid-net.faint { opacity: 0.7;
-  -webkit-mask-image: radial-gradient(ellipse 55% 90% at 20% 40%, #000 15%, transparent 75%);
-          mask-image: radial-gradient(ellipse 55% 90% at 20% 40%, #000 15%, transparent 75%); }
+  -webkit-mask-image: radial-gradient(ellipse 55% 90% at 20% 40%, #000 15%, transparent 75%), linear-gradient(to bottom, #000 75%, transparent 100%);
+  -webkit-mask-composite: source-in;
+          mask-image: radial-gradient(ellipse 55% 90% at 20% 40%, #000 15%, transparent 75%), linear-gradient(to bottom, #000 75%, transparent 100%);
+          mask-composite: intersect; }
+
+/* M6g orbit: HTML node cards sized to their content, scaled with the orbit (container units, 440 px = 100cqw). */
+.orbit { container-type: inline-size; will-change: transform; }
+.orbit-node { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; min-width: max-content;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  padding: clamp(8px, 3.182cqw, 14px) clamp(10px, 4.091cqw, 18px);
+  background: var(--surface); border: 1px solid var(--lines); border-radius: 8px; box-shadow: var(--shadow-card);
+  font-family: var(--font-mono); }
+.orbit-node:not([data-status="UP"]) { border-style: dashed; border-color: var(--muted); }
+.orbit-node-title { font-size: clamp(10.5px, 2.955cqw, 13px); font-weight: 500; line-height: 1.2; color: var(--text); }
+.orbit-node-status { display: flex; align-items: center; gap: 6px; font-size: clamp(8px, 2.273cqw, 10px); line-height: 1.2;
+  letter-spacing: 0.04em; color: var(--secondary); }
+.orbit-dot { width: 6px; height: 6px; flex: none; background: var(--muted); }
+.orbit-node[data-status="UP"] .orbit-dot { background: var(--ok); }
+.orbit-pulse, .orbit-hub-glow { opacity: 0; }
+
+/* M6g glass event cards (hero, desktop only) */
+.glass-card { background: var(--glass); border: 1px solid var(--lines); border-radius: 8px; box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(10px) saturate(1.15); backdrop-filter: blur(10px) saturate(1.15); }
+
+/* M6g scroll reveal: set by useReveal only for sections that start below the fold */
+[data-reveal] { transition: opacity 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+[data-reveal="pending"] { opacity: 0; transform: translateY(16px); }
+@media (prefers-reduced-motion: reduce) { [data-reveal] { opacity: 1 !important; transform: none !important; transition: none; } }
+
+/* M6g: pause every animation while the tab is hidden (useMotionPauseWhenHidden) */
+html[data-motion-paused] *, html[data-motion-paused] *::before, html[data-motion-paused] *::after { animation-play-state: paused !important; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .orbit-spin { animation: orbit 60s linear infinite; transform-origin: 50% 50%; transform-box: view-box; }
-  .orbit-counter { animation: orbit-rev 60s linear infinite; transform-box: fill-box; transform-origin: 50% 50%; }
+  .orbit-outer { animation: orbit 90s linear infinite; transform-box: view-box; transform-origin: 50% 50%; }
+  .orbit-mid { animation: orbit-rev 120s linear infinite; transform-box: view-box; transform-origin: 50% 50%; }
+  .orbit-hub { animation: breathe 4s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 50% 50%; }
+  /* pulses: 6 s cycle, arrive at 45% (2.7 s), staggered 0 / 2 / 4 s -> one arrival every 2 s; the hub glow
+     (2 s cycle, peak at 10%) starts 2.5 s in so its peaks line up with the arrivals */
+  .orbit-pulse { animation: orbit-pulse 6s cubic-bezier(0.45, 0, 0.55, 1) infinite backwards; }
+  .orbit-hub-glow { animation: hub-glow 2s ease-out 2.5s infinite backwards; transform-box: fill-box; transform-origin: 50% 50%; }
+  .glass-float { animation: float 7s ease-in-out infinite; will-change: transform; }
+  .glass-step { animation: step-in 0.5s ease-out both; }
   .pulse { animation: pulse 1.4s ease-in-out infinite; }
   .blink { animation: pulse 2.4s ease-in-out infinite; }
   .travel-x { animation: travel-x var(--dur, 14s) linear infinite; }
@@ -156,6 +202,16 @@ html { scroll-behavior: smooth; }
 .travel-x, .travel-y { opacity: 0; }  /* only visible while animating (hidden under reduced motion) */
 @keyframes orbit { to { transform: rotate(360deg); } }
 @keyframes orbit-rev { to { transform: rotate(-360deg); } }
+@keyframes breathe { from { transform: scale(1); } to { transform: scale(1.04); } }
+@keyframes orbit-pulse {
+  0% { transform: translate(var(--x0), var(--y0)); opacity: 0; }
+  6% { opacity: 1; }
+  40% { opacity: 1; }
+  45% { transform: translate(var(--x1), var(--y1)); opacity: 0; }
+  100% { transform: translate(var(--x1), var(--y1)); opacity: 0; } }
+@keyframes hub-glow { 0% { opacity: 0; transform: scale(0.9); } 10% { opacity: 0.9; transform: scale(1); } 45%, 100% { opacity: 0; transform: scale(1.12); } }
+@keyframes float { 0%, 100% { transform: translateY(-6px); } 50% { transform: translateY(6px); } }
+@keyframes step-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes pulse { 50% { opacity: 0.35; } }
 @keyframes travel-x { from { transform: translateX(-10%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateX(110%); opacity: 0; } }
 @keyframes travel-y { from { transform: translateY(-10%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateY(110%); opacity: 0; } }

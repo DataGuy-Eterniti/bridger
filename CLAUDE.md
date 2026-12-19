@@ -147,6 +147,15 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - All numbers come from the API (no hard-coded statistics). Evidence on case detail comes from
   `GET /api/cases/{id}/evidence` (fresh reads through Bridger's connectors); `GET /api/cases/{id}/audit`.
 - Status chips always carry a text label; unavailable/unknown = steel dashed. Radius tokens capped at 4 px.
+- M6g motion (`src/motion.ts`; transform/opacity only; static under prefers-reduced-motion; `<html data-motion-paused>`
+  pauses CSS animations while the tab is hidden): orbit rings turn (outer 90 s, dotted middle -120 s), hub breathes,
+  lime pulses travel node -> hub (6 s cycle, staggered 2 s) with a hub glow on arrival; orbit node cards are HTML
+  (`[data-orbit-node]`, no clipping, container-unit scaling, nodes at -90/35/145 deg). Hero glass event cards
+  (`HeroEvents.tsx`, >= 1280 px only, aria-hidden, labelled ILLUSTRATION). Pointer parallax <= 8 px (fine pointers only).
+  Landing sections `reveal` once; Live results count up once (final value without IntersectionObserver / reduced motion).
+  Optional `public/media/bridger-loop.webm|.mp4` (+ `bridger-loop-poster.jpg`) replaces the orbit in section 02 only
+  when a video/* file is actually served. Grid-net fades over its bottom 25% (mask intersect); never mask the glow
+  (a mask clips its blur into a rectangle). ui-check asserts no orbit label clips and cards stay inside the orbit.
 
 ## Event-triggered investigations (built in M6e, participant idea 18 Dec 22:40)
 
@@ -331,6 +340,7 @@ cd frontend; npm install; npm run dev                  # terminal 2 -> http://lo
 cd frontend; npm run build                             # outputs frontend/dist
 cd frontend; npm test                                  # Vitest smoke tests
 cd frontend; npm run ui-check                          # drive the UI in local Edge (playwright-core), app must run
+cd frontend; npm run capture                           # 10 s hero + orbit screen captures (local ffmpeg), app must run
 ```
 Paths: entrypoint `backend/app.py`, Bridger core `backend/`, agencies `simulations/`, scripts `scripts/`,
 tests `tests/`, databases `data/*.db` (git-ignored), synthetic seed files `data/synthetic/`.

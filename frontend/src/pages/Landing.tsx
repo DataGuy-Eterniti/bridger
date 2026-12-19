@@ -1,12 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import GridNet from "../components/GridNet";
+import HeroEvents from "../components/HeroEvents";
 import { Icon } from "../components/icons";
+import LoopVideo from "../components/LoopVideo";
 import Orbit from "../components/Orbit";
 import {
   BUTTON, BrowserFrame, Chip, ErrorBox, Kicker, Loading, Mono, Pill, SandboxBadge, Section, TwoTone, buttonBase,
 } from "../components/ui";
 import { useApi } from "../hooks";
+import { useCountUp, useSeenOnce } from "../motion";
 
 interface PublicStats {
   investigations: number;
@@ -124,7 +127,13 @@ function Faq() {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Big live number: counts up from 0 the first time the results grid is on screen (final value under reduced motion). */
+function CountUp({ value, start }: { value: number; start: boolean }) {
+  return <>{useCountUp(value, start).toLocaleString()}</>;
+}
+
 function LiveResults({ data, error, loading, reload }: { data: PublicStats | null; error: unknown; loading: boolean; reload: () => void }) {
+  const [ref, seen] = useSeenOnce<HTMLDivElement>();
   if (error) return <div className="p-6"><ErrorBox error={error} onRetry={reload} /></div>;
   if (loading && !data) return <div className="p-6"><Loading label="Counting" /></div>;
   if (!data) return null;
@@ -137,11 +146,11 @@ function LiveResults({ data, error, loading, reload }: { data: PublicStats | nul
     ["Blocked requests", data.security_rejections, "refused and audited"],
   ];
   return (
-    <div className="cells grid-cols-2 lg:grid-cols-3">
+    <div ref={ref} className="cells grid-cols-2 lg:grid-cols-3">
       {cells.map(([label, value, sub]) => (
         <div key={label} className="p-6">
           <p className="label">{label}</p>
-          <p className="mt-3 text-[48px] font-light leading-none tracking-tight tabular-nums text-text">{value.toLocaleString()}</p>
+          <p className="mt-3 text-[48px] font-light leading-none tracking-tight tabular-nums text-text"><CountUp value={value} start={seen} /></p>
           <p className="mt-2 font-mono text-[12px] text-steel">{sub}</p>
         </div>
       ))}
@@ -163,6 +172,7 @@ export default function Landing() {
       {/* Hero */}
       <Section crosshair={false} className="overflow-hidden px-4 pb-16 pt-14 text-center sm:px-8 sm:pt-20">
         <GridNet id="hero" />
+        <HeroEvents />
         <div className="relative z-10">
         <div className="flex justify-center"><Pill>Kwara AI Summit 2.0 · Govern track</Pill></div>
         <h1 className="mx-auto mt-8 max-w-4xl text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] text-text sm:text-[56px] lg:text-[72px]">
@@ -199,7 +209,7 @@ export default function Landing() {
       </Section>
 
       {/* 01 Problem */}
-      <Section id="problem">
+      <Section id="problem" reveal>
         <SectionHead index={1} kicker="The problem" title={<>Digital agencies, <span className="text-steel">disconnected journeys.</span></>} />
         <div className="cells grid-cols-1 md:grid-cols-3">
           {PROBLEMS.map((p) => (
@@ -215,11 +225,11 @@ export default function Landing() {
       </Section>
 
       {/* 02 How it works */}
-      <Section id="how">
+      <Section id="how" reveal>
         <SectionHead index={2} kicker="How Bridger works" title={<>One agent between three agencies, <span className="text-steel">reaching each over its own API.</span></>} />
         <div className="cells grid-cols-1 lg:grid-cols-2">
           <div className="flex items-center justify-center p-6 sm:p-10">
-            <Orbit statuses={statuses} />
+            <LoopVideo fallback={<Orbit statuses={statuses} />} />
           </div>
           <ol className="p-6 sm:p-10">
             {CYCLE.map(([lead, text], i) => (
@@ -233,7 +243,7 @@ export default function Landing() {
       </Section>
 
       {/* 03 Portals */}
-      <Section id="portals">
+      <Section id="portals" reveal>
         <SectionHead index={3} kicker="Three agencies, one workflow" title={<>Bridger automates the workflow. <span className="text-steel">Each agency watches its part.</span></>}>
           <Link to="/login" className={`${buttonBase} ${BUTTON.ghost}`}>Sign in to a workspace</Link>
         </SectionHead>
@@ -262,7 +272,7 @@ export default function Landing() {
       </Section>
 
       {/* 04 Safety */}
-      <Section id="safety">
+      <Section id="safety" reveal>
         <SectionHead index={4} kicker="Safety by design" title={<>Automate the process. <span className="text-steel">Preserve the authority.</span></>}
                      lead="The language model chooses where to look. Deterministic code decides what is true and what may change." />
         <div className="cells grid-cols-1 lg:grid-cols-[1.2fr_1fr]">
@@ -290,14 +300,14 @@ export default function Landing() {
       </Section>
 
       {/* 05 Results */}
-      <Section id="results">
+      <Section id="results" reveal>
         <SectionHead index={5} kicker="Live results" title={<>Counted, <span className="text-steel">not claimed.</span></>}
                      lead="Every number below comes from Bridger's database right now. Sandbox data only; a demo reset sets them back to zero." />
         <LiveResults data={stats.data} error={stats.error} loading={stats.loading} reload={() => void stats.reload()} />
       </Section>
 
       {/* 06 FAQ */}
-      <Section id="faq">
+      <Section id="faq" reveal>
         <SectionHead index={6} kicker="FAQ" title="Frequently asked questions" />
         <Faq />
       </Section>

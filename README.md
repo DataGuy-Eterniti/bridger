@@ -185,6 +185,7 @@ python -m scripts.evaluate        # 9 scenario fixtures, deterministic mode only
 cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
 cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
+cd frontend; npm run capture     # optional: 10 s hero + orbit recordings (needs ffmpeg), results/m6g_ui/
 
 # Docker (same single process as the public demo; http://localhost:7860/)
 docker build -t bridger:local .

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ApiError } from "../api";
+import { useReveal } from "../motion";
 import GridNet from "./GridNet";
 
 // ------------------------------------------------------------------ status chips
@@ -115,9 +116,10 @@ export function Kicker({ index, total, children }: { index?: number | string; to
 }
 
 /** Full-width section between hairlines, with crosshairs where the line meets the column edges. */
-export function Section({ id, children, className = "", crosshair = true }: { id?: string; children: ReactNode; className?: string; crosshair?: boolean }) {
+export function Section({ id, children, className = "", crosshair = true, reveal = false }: { id?: string; children: ReactNode; className?: string; crosshair?: boolean; reveal?: boolean }) {
+  const ref = useReveal<HTMLElement>(reveal); // M6g: optional fade/rise on first entry (landing sections)
   return (
-    <section id={id} className={`relative border-b border-grid ${className}`}>
+    <section ref={ref} id={id} className={`relative border-b border-grid ${className}`}>
       {crosshair && (
         <>
           <span aria-hidden className="crosshair -left-[6px] -top-[6px]" />
