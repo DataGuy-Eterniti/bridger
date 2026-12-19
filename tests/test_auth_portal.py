@@ -65,7 +65,7 @@ async def test_wrong_password_and_unknown_email_get_the_same_generic_error(http)
 
 async def test_demo_accounts_can_sign_in(http):
     listing = (await http.get("/api/auth/demo-accounts")).json()
-    assert listing["label"] == "Sandbox accounts · synthetic data" and listing["password"] == DEMO_PASSWORD
+    assert listing["label"] == "Sandbox accounts · synthetic data" and "password" not in listing
     for acc in listing["accounts"]:
         r = await http.post("/api/auth/login", json={"email": acc["email"], "password": DEMO_PASSWORD})
         assert r.status_code == 200 and r.json()["user"]["agency"] == acc["agency"]

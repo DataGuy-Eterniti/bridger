@@ -105,6 +105,8 @@ try {
     $files = @(Invoke-Git ls-files).Count
     $lfs = @(Invoke-Git lfs ls-files).Count
     Write-Host "Prepared $files files ($lfs via Git LFS) from commit $commit in $export"
+    Write-Host "Space secret needed: OPENROUTER_API_KEY (SANDBOX_SERVICE_TOKEN optional). No demo password is needed:"
+    Write-Host "  BRIDGER_PUBLIC_DEMO=true in the image turns on the one-click 'Enter as ... (demo)' buttons."
 
     if ($DryRun) {
         Write-Host "DRY RUN: not pushing. Would push to https://huggingface.co/spaces/$Space (branch main)."

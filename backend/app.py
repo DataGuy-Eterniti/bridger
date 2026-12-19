@@ -59,7 +59,7 @@ async def lifespan(app_: FastAPI):
     interrupted = db.mark_interrupted()  # runs from a previous process can never finish
     if interrupted:
         log.warning("Marked %d unfinished investigation(s) INTERRUPTED", interrupted)
-    if seed_demo_accounts():
+    if seed_demo_accounts(sync_passwords=True):  # DEMO_ACCOUNT_PASSWORD optional (random if unset)
         log.info("Seeded sandbox demo accounts (synthetic data)")
     requeued = recover_on_startup()  # persistent retry jobs survive restarts
     if requeued:

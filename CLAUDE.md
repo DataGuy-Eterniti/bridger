@@ -127,8 +127,17 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   Sessions: random token in httpOnly SameSite=Lax cookie `bridger_session` (Secure unless host is local / *.test or
   forwarded https), only sha256(token) stored, 8 h, logout deletes. Login rate limit 5 failures / 5 min per
   email+IP (in memory). Generic login errors.
-- Demo accounts seeded at startup (and after demo reset): ops@, kwirs@, vio@, frsc@bridger.demo, password
-  `DEMO_ACCOUNT_PASSWORD` (default bridger-demo-2026), shown on /login as "Sandbox accounts · synthetic data".
+- Demo accounts seeded at startup (and after demo reset): ops@, kwirs@, vio@, frsc@bridger.demo, listed on /login as
+  "Sandbox accounts · synthetic data". `DEMO_ACCOUNT_PASSWORD` is optional: if unset, a random per-process password
+  is generated (never logged or shown); startup re-hashes existing demo accounts with it. No password is ever shown
+  in the UI, docs or API responses (`tests/test_demo_login.py` greps for the old default).
+- One-click judge access (participant decision 19 Dec): `POST /api/auth/demo-login {role}` (BRIDGER_OPS|KWIRS|VIO|FRSC,
+  also ops / kw-irs) starts a normal session for that demo account (same cookie, same permissions, audited
+  DEMO_LOGIN with user id + agency). Only when `BRIDGER_PUBLIC_DEMO=true` (Space default), else 404; 30 per IP per
+  minute (429). Buttons "Enter as Ops (demo)", "Enter as KW-IRS officer (demo)", "Enter as VIO officer (demo)",
+  "Enter as FRSC officer (demo)" on the landing hero and on every sign-in screen (/login, and /ops or /portal/* when
+  signed out, which render sign-in in place); the email+password form sits below, collapsed under "Sign in with an
+  account" (open by default when demo access is off).
 - Portal API: `/api/portal/summary`, `/activity?after=`, `/cases`, `/cases/{id}` (+ the agency's own fresh record),
   `POST /cases/{id}/acknowledge`, `GET /approvals`, `POST /approvals/{id}` {decision, note}. VIO only:
   `POST /api/portal/vio/endorsements` → token-guarded `POST /sim/vio/inspections` → audited officer action →

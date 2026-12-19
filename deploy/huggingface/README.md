@@ -21,7 +21,8 @@ and routes everything else to the agency that must act, with a full append-only 
 no endorsement is implied.
 
 - Open the app in a full window (sign-in does not work inside the embedded frame on this page).
-- Sign in with a sandbox demo account listed on the login page, or track an application without an account at `/track`.
+- Click a demo button ("Enter as Ops (demo)", or a KW-IRS, VIO or FRSC officer): no account or password needed. Or
+  track an application without signing in at `/track`.
 - AI investigations use an organiser-provided OpenRouter key; when it is unavailable, Bridger runs a clearly labelled
   deterministic fallback.
 

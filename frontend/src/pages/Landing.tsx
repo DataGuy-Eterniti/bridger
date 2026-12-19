@@ -8,6 +8,8 @@ import Orbit from "../components/Orbit";
 import {
   BUTTON, BrowserFrame, Chip, ErrorBox, Kicker, Loading, Mono, Pill, SandboxBadge, Section, TwoTone, buttonBase,
 } from "../components/ui";
+import { PORTAL_PATH, useAuth } from "../auth";
+import { DemoButtons, useDemoAccounts } from "../components/DemoAccess";
 import { useApi } from "../hooks";
 import { useCountUp, useSeenOnce } from "../motion";
 
@@ -89,10 +91,10 @@ const RULES = [
 ];
 
 const PORTALS = [
-  { title: "KW-IRS", kicker: "Revenue", text: "See every read Bridger makes on payment records, and the cases routed to revenue.", to: "/login", icon: Icon.Revenue },
-  { title: "VIO", kicker: "Competency", text: "Record a missing endorsement and watch Bridger re-verify and close the case.", to: "/login", icon: Icon.Inspection },
-  { title: "FRSC", kicker: "Licensing", text: "Follow policy-checked payment syncs on licence records as they happen.", to: "/login", icon: Icon.Licence },
-  { title: "Operations", kicker: "Coordinator", text: "Run investigations, watch the agent's tool calls live, and audit every decision.", to: "/login", icon: Icon.Operations },
+  { title: "KW-IRS", kicker: "Revenue", text: "See every read Bridger makes on payment records, and the cases routed to revenue.", to: "/portal/kwirs", icon: Icon.Revenue },
+  { title: "VIO", kicker: "Competency", text: "Record a missing endorsement and watch Bridger re-verify and close the case.", to: "/portal/vio", icon: Icon.Inspection },
+  { title: "FRSC", kicker: "Licensing", text: "Follow policy-checked payment syncs on licence records as they happen.", to: "/portal/frsc", icon: Icon.Licence },
+  { title: "Operations", kicker: "Coordinator", text: "Run investigations, watch the agent's tool calls live, and audit every decision.", to: "/ops", icon: Icon.Operations },
   { title: "Citizens", kicker: "Public", text: "Check an application's stage and who it is waiting on. No account needed.", to: "/track", icon: Icon.Citizen },
 ];
 
@@ -161,6 +163,8 @@ function LiveResults({ data, error, loading, reload }: { data: PublicStats | nul
 export default function Landing() {
   const location = useLocation();
   const stats = useApi<PublicStats>("/api/public/stats", 10000);
+  const { user } = useAuth();
+  const demo = useDemoAccounts();
   const statuses = Object.fromEntries((stats.data?.agencies ?? []).map((a) => [a.agency, a.status]));
 
   useEffect(() => {
@@ -182,10 +186,22 @@ export default function Landing() {
           <span className="text-text">When revenue, inspection and licensing records disagree, Bridger investigates.</span>{" "}
           It fixes the routine cases it is authorised to fix, recovers from outages, and routes everything else to the agency that must act.
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link to="/login" state={{ demo: true }} className={`${buttonBase} ${BUTTON.primary}`}>Try the live demo <Icon.Arrow /></Link>
-          <Link to="/track" className={`${buttonBase} ${BUTTON.ghost}`}>Track an application</Link>
-        </div>
+        {demo?.demo_login && !user ? (
+          <div className="mx-auto mt-8 max-w-[560px]">
+            <p className="label">One-click demo access · no password</p>
+            <DemoButtons className="mt-3" />
+            <div className="mt-3 flex justify-center">
+              <Link to="/track" className="inline-flex items-center gap-1 text-[14px] text-ion hover:underline">Track an application, no sign-in <Icon.Arrow /></Link>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to={user ? PORTAL_PATH[user.agency] : "/login"} className={`${buttonBase} ${BUTTON.primary}`}>
+              {user ? "Open your workspace" : "Try the live demo"} <Icon.Arrow />
+            </Link>
+            <Link to="/track" className={`${buttonBase} ${BUTTON.ghost}`}>Track an application</Link>
+          </div>
+        )}
         <div className="mt-6 flex justify-center"><SandboxBadge /></div>
 
         <div className="mx-auto mt-14 max-w-3xl text-left">

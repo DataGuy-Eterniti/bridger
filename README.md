@@ -81,6 +81,10 @@ flowchart LR
 
 <!-- DEMO:START -->
 🔗 **Demo link:** _added when deployed_ · All agency integrations are **simulated** with synthetic records.
+
+**Try it:** open the link, then click a demo button: **Enter as Ops (demo)**, **Enter as KW-IRS officer (demo)**,
+**Enter as VIO officer (demo)** or **Enter as FRSC officer (demo)**. No account and no password are needed. The
+citizen tracker at `/track` needs no sign-in at all.
 <!-- DEMO:END -->
 
 ## ◼ Demo scenarios
@@ -169,8 +173,9 @@ cd frontend; npm install; npm run build; cd ..
 # run: ONE process serves the web app at /, the Bridger API at /api and the sandbox agencies at /sim
 python -m uvicorn backend.app:app --port 8000
 #   open http://localhost:8000/    (public landing page; API docs: /docs · simulated agency APIs: /sim/docs)
-#   sign in with a sandbox demo account (shown on the login page; synthetic data):
-#   ops@ / kwirs@ / vio@ / frsc@bridger.demo, password from DEMO_ACCOUNT_PASSWORD (default bridger-demo-2026)
+#   public demo mode (BRIDGER_PUBLIC_DEMO=true, the Space default): click "Enter as Ops (demo)" etc., no password
+#   locally (demo mode off): sign up, or set DEMO_ACCOUNT_PASSWORD in .env to sign in as ops@ / kwirs@ / vio@ /
+#   frsc@bridger.demo under "Sign in with an account" (optional; if unset a random one is generated at startup)
 #   the citizen tracker at /track is public
 
 # in a second terminal (venv active)
@@ -178,7 +183,8 @@ python -m scripts.reset_demo     # reseed all sandbox agencies and clear injecte
 python -m scripts.run_investigation DRV-DEMO-001                       # AI investigation (OpenRouter)
 python -m scripts.run_investigation DRV-DEMO-001 --mode deterministic  # labelled fallback, no AI
 python -m scripts.run_investigation DRV-DEMO-007   # transient outage: automatic retry, then resolves
-# scripts sign in as ops@bridger.demo (override with BRIDGER_EMAIL / BRIDGER_PASSWORD)
+# scripts sign in as ops@bridger.demo: one-click demo access in public demo mode, else DEMO_ACCOUNT_PASSWORD
+#   (override with BRIDGER_EMAIL / BRIDGER_PASSWORD)
 python -m pytest -q              # test suite (no server needed, spends no model credit)
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
 python -m scripts.evaluate        # 9 scenario fixtures, deterministic mode only (no key) -> results\evaluation\

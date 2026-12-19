@@ -1,15 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api, type Agency } from "../api";
-import { PORTAL_PATH, useAuth } from "../auth";
+import { AGENCY_TITLE, PORTAL_PATH, useAuth } from "../auth";
+import { DemoButtons, useDemoAccounts, workspaceOf } from "../components/DemoAccess";
 import { Button, Mono, PageTitle, Panel, input } from "../components/ui";
-
-interface DemoAccounts {
-  label: string;
-  password: string;
-  accounts: { email: string; name: string; agency: Agency; agency_name: string }[];
-}
-
 
 function messageOf(e: unknown): string {
   if (e instanceof ApiError && e.status === 429) return "Too many attempts. Try again in a few minutes.";
@@ -17,22 +11,28 @@ function messageOf(e: unknown): string {
   return "Could not reach Bridger. Check the server is running.";
 }
 
-export function Login() {
+/**
+ * Sign-in screen. On /login, and in place on /ops, /portal/kwirs|vio|frsc (and other Ops pages) when signed out.
+ * Public demo: one-click "Enter as … (demo)" buttons first (no password); the email + password form for local use
+ * sits below, collapsed under "Sign in with an account" (open by default when demo access is off).
+ */
+export function Login({ workspace }: { workspace?: Agency } = {}) {
   const { login, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const inPlace = location.pathname !== "/login";
+  const from = inPlace ? location.pathname : (location.state as { from?: string } | null)?.from;
+  const preferred = workspace ?? (from ? workspaceOf(from) ?? undefined : undefined);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [demo, setDemo] = useState<DemoAccounts | null>(null);
+  const demo = useDemoAccounts();
+  const demoOn = Boolean(demo?.demo_login);
 
   useEffect(() => {
-    api<DemoAccounts>("/api/auth/demo-accounts").then(setDemo).catch(() => setDemo(null));
-  }, []);
-  useEffect(() => {
-    if (user) navigate(PORTAL_PATH[user.agency], { replace: true });
-  }, [user, navigate]);
+    if (user && !inPlace) navigate(PORTAL_PATH[user.agency], { replace: true });
+  }, [user, inPlace, navigate]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -40,8 +40,7 @@ export function Login() {
     setError(null);
     try {
       const u = await login(email, password);
-      const from = (location.state as { from?: string } | null)?.from;
-      navigate(from && from !== "/login" ? from : PORTAL_PATH[u.agency], { replace: true });
+      navigate(from && from !== "/login" && workspaceOf(from) === u.agency ? from : PORTAL_PATH[u.agency], { replace: true });
     } catch (err) {
       setError(messageOf(err));
     } finally {
@@ -49,46 +48,58 @@ export function Login() {
     }
   };
 
+  const form = (
+    <form onSubmit={submit} className="space-y-4 pt-4" noValidate>
+      <label className="block"><span className="eyebrow">Email</span>
+        <input className={input} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+      </label>
+      <label className="block"><span className="eyebrow">Password</span>
+        <input className={input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+      </label>
+      {error && <p role="alert" className="border border-err/60 px-3 py-2 text-err rounded-sm">{error}</p>}
+      <div className="flex flex-wrap items-center gap-4">
+        <Button type="submit" disabled={busy || !email || !password}>{busy ? "Signing in…" : "Sign in"}</Button>
+        <Link to="/signup" className="text-[14px] text-ion hover:underline">Create an account</Link>
+      </div>
+    </form>
+  );
+
   return (
     <div className="grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div>
-        <PageTitle eyebrow="Officer workspaces" title="Sign in" />
-        <form onSubmit={submit} className="space-y-4" noValidate>
-          <label className="block"><span className="eyebrow">Email</span>
-            <input className={input} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          </label>
-          <label className="block"><span className="eyebrow">Password</span>
-            <input className={input} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          </label>
-          {error && <p role="alert" className="border border-err/60 px-3 py-2 text-err rounded-sm">{error}</p>}
-          <div className="flex flex-wrap items-center gap-4">
-            <Button type="submit" disabled={busy || !email || !password}>{busy ? "Signing in…" : "Sign in"}</Button>
-            <Link to="/signup" className="text-[14px] text-ion hover:underline">Create an account</Link>
-          </div>
-        </form>
+      <div className="min-w-0">
+        <PageTitle eyebrow={preferred ? AGENCY_TITLE[preferred] : "Officer workspaces"} title="Sign in" />
+        {demoOn && (
+          <section aria-labelledby="demo-access-title">
+            <h2 id="demo-access-title" className="text-[18px] font-semibold tracking-tight text-text">One-click demo access</h2>
+            <p className="mt-1 text-[14px] text-steel">No account or password needed. Each button opens that workspace with its normal permissions.</p>
+            <DemoButtons className="mt-4" preferred={preferred} from={from} />
+          </section>
+        )}
+        <details className="group mt-6 border-t border-line pt-4" open={demo !== undefined && !demoOn}>
+          <summary className="cursor-pointer select-none text-[14px] font-medium text-text marker:text-steel">
+            Sign in with an account
+          </summary>
+          {form}
+        </details>
         <p className="mt-6 text-[13px] text-steel">
           Citizens do not need an account: <Link to="/track" className="text-ion hover:underline">track an application</Link>.
         </p>
       </div>
 
-      <Panel title="Demo accounts" action={<span className="eyebrow">{demo?.label ?? "Sandbox accounts · synthetic data"}</span>}>
-        {!demo && <p className="text-steel">Demo accounts unavailable.</p>}
+      <Panel title="Demo workspaces" action={<span className="eyebrow">{demo?.label ?? "Sandbox accounts · synthetic data"}</span>}>
+        {demo === null && <p className="text-steel">Demo workspaces unavailable.</p>}
         {demo && (
           <>
             <p className="text-[13px] text-steel">
-              One account per workspace. Password for all: <Mono className="text-text">{demo.password}</Mono>
+              {demoOn
+                ? "One seeded account per workspace. Use the buttons: no password is needed or shown."
+                : "One-click demo access is on in the public demo. Here, sign in with an account, or create one."}
             </p>
             <ul className="mt-4 space-y-2">
               {demo.accounts.map((a) => (
-                <li key={a.email} className="flex flex-wrap items-center justify-between gap-2 border border-grid p-3">
-                  <span>
-                    <span className="block text-[14px] font-medium text-text">{a.agency_name}</span>
-                    <Mono className="text-steel">{a.email}</Mono>
-                  </span>
-                  <Button variant="ghost" ariaLabel={`Use ${a.agency_name} demo account`}
-                          onClick={() => { setEmail(a.email); setPassword(demo.password); }}>
-                    Use
-                  </Button>
+                <li key={a.email} className="border border-grid p-3">
+                  <span className="block text-[14px] font-medium text-text">{a.agency_name}</span>
+                  <Mono className="text-steel">{a.email}</Mono>
                 </li>
               ))}
             </ul>
@@ -148,7 +159,7 @@ export function Signup() {
           </select>
         </label>
         {opsInviteOnly && (
-          <p className="text-[12px] text-steel">Operations accounts are invite-only on the public demo. Use the Operations demo account on the sign-in page.</p>
+          <p className="text-[12px] text-steel">Operations accounts are invite-only on the public demo. Use &ldquo;Enter as Ops (demo)&rdquo; on the sign-in page.</p>
         )}
         {error && <p role="alert" className="border border-err/60 px-3 py-2 text-err rounded-sm">{error}</p>}
         <div className="flex flex-wrap items-center gap-4">

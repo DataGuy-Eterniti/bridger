@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -18,15 +17,14 @@ from pathlib import Path
 import httpx
 
 from backend import config
-from scripts.run_investigation import format_event, format_footer
+from scripts.run_investigation import format_event, format_footer, sign_in
 
 LEAKS = ("KWIRS-PAY", "payer", "amount", "NGN")
 
 
 def _client(base: str, email: str) -> httpx.Client:
-    password = os.getenv("BRIDGER_PASSWORD") or os.getenv("DEMO_ACCOUNT_PASSWORD") or "bridger-demo-2026"
     c = httpx.Client(base_url=base, timeout=30)
-    r = c.post("/api/auth/login", json={"email": email, "password": password})
+    r = sign_in(c, email)
     if r.status_code != 200:
         raise SystemExit(f"ERROR: sign-in as {email} failed (HTTP {r.status_code})")
     return c

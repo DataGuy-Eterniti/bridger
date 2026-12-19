@@ -764,6 +764,16 @@ def create_users_if_absent(users: list[tuple[str, str, str, str, bool]]) -> int:
     return len(rows)
 
 
+def set_demo_password_hashes(hashes: dict[str, str]) -> int:
+    """Replace the password hash of existing demo accounts (is_demo = 1 only)."""
+    if not hashes:
+        return 0
+    with connect() as conn:
+        cur = conn.executemany("UPDATE users SET password_hash = ? WHERE email = ? AND is_demo = 1",
+                               [(h, e) for e, h in hashes.items()])
+    return cur.rowcount
+
+
 def demo_emails_missing(emails: list[str]) -> list[str]:
     with connect() as conn:
         existing = {r[0] for r in conn.execute("SELECT email FROM users").fetchall()}

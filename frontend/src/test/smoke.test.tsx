@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import App, { FrameNotice } from "../App";
@@ -74,8 +74,8 @@ describe("App", () => {
     window.history.pushState({}, "", "/login");
     routeFetch({
       "/api/auth/me": [401, { detail: { error: "UNAUTHENTICATED" } }],
-      "/api/auth/demo-accounts": [200, { label: "Sandbox accounts · synthetic data", password: "pw",
-        accounts: [{ email: "vio@bridger.demo", name: "Demo VIO Officer", agency: "VIO", agency_name: "VIO" }] }],
+      "/api/auth/demo-accounts": [200, { label: "Sandbox accounts · synthetic data", demo_login: false,
+        accounts: [{ email: "vio@bridger.demo", name: "Demo VIO Officer", agency: "VIO", agency_name: "VIO", button: "Enter as VIO officer (demo)" }] }],
     });
     render(<App />);
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
@@ -164,6 +164,78 @@ describe("Theme", () => {
   });
 });
 
+const DEMO_LISTING = {
+  label: "Sandbox accounts · synthetic data", demo_login: true,
+  accounts: [
+    { email: "ops@bridger.demo", name: "Demo Operations Officer", agency: "BRIDGER_OPS", agency_name: "Bridger Operations", button: "Enter as Ops (demo)" },
+    { email: "vio@bridger.demo", name: "Demo VIO Officer", agency: "VIO", agency_name: "VIO", button: "Enter as VIO officer (demo)" },
+  ],
+};
+const DEMO_LABELS = ["Enter as Ops (demo)", "Enter as KW-IRS officer (demo)", "Enter as VIO officer (demo)", "Enter as FRSC officer (demo)"];
+
+describe("One-click demo access (public demo)", () => {
+  it("login page: four demo buttons first, the account form collapsed, no password shown", async () => {
+    window.history.pushState({}, "", "/login");
+    routeFetch({ "/api/auth/me": [401, { detail: {} }], "/api/auth/demo-accounts": [200, DEMO_LISTING] });
+    render(<App />);
+    for (const name of DEMO_LABELS) expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+    const details = screen.getByText("Sign in with an account").closest("details");
+    expect(details).not.toBeNull();
+    expect(details!.open).toBe(false);
+    expect(document.body.textContent).not.toMatch(/bridger-demo|Password for all/);
+  });
+
+  it("without demo mode the buttons are absent and the account form is open", async () => {
+    window.history.pushState({}, "", "/login");
+    routeFetch({ "/api/auth/me": [401, { detail: {} }], "/api/auth/demo-accounts": [200, { ...DEMO_LISTING, demo_login: false }] });
+    render(<App />);
+    expect(await screen.findByText(/One-click demo access is on in the public demo/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Enter as Ops (demo)" })).toBeNull();
+    expect(screen.getByText("Sign in with an account").closest("details")!.open).toBe(true);
+  });
+
+  it("clicking a demo button calls POST /api/auth/demo-login with the role and opens that workspace", async () => {
+    window.history.pushState({}, "", "/login");
+    const posts: { url: string; body: unknown }[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+      if (init?.method === "POST") posts.push({ url, body: JSON.parse(String(init.body)) });
+      if (url.startsWith("/api/auth/demo-login"))
+        return json(200, { user: { id: "U3", email: "vio@bridger.demo", name: "Demo VIO Officer", agency: "VIO", agency_name: "VIO" } });
+      if (url.startsWith("/api/auth/me")) return json(401, { detail: {} });
+      if (url.startsWith("/api/auth/demo-accounts")) return json(200, DEMO_LISTING);
+      return json(404, {});
+    }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Enter as VIO officer (demo)" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/portal/vio"));
+    expect(posts).toContainEqual({ url: "/api/auth/demo-login", body: { role: "VIO" } });
+    expect(posts.some((p) => JSON.stringify(p.body).includes("password"))).toBe(false);
+  });
+
+  it("/ops and /portal/frsc are sign-in pages when signed out, with that workspace's button first", async () => {
+    for (const [path, first, eyebrow] of [["/ops", "Enter as Ops (demo)", "Bridger Operations"], ["/portal/frsc", "Enter as FRSC officer (demo)", "FRSC portal"]]) {
+      window.history.pushState({}, "", path);
+      routeFetch({ "/api/auth/me": [401, { detail: {} }], "/api/auth/demo-accounts": [200, DEMO_LISTING] });
+      const view = render(<App />);
+      expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+      expect(screen.getByText(eyebrow, { selector: "p" })).toBeInTheDocument();
+      const buttons = await within(document.querySelector("main [data-demo-access]") as HTMLElement).findAllByRole("button");
+      expect(buttons.map((b) => b.textContent)[0]).toBe(first);
+      expect(window.location.pathname).toBe(path);
+      view.unmount();
+    }
+  });
+
+  it("landing hero offers the four demo buttons", async () => {
+    window.history.pushState({}, "", "/");
+    routeFetch({ "/api/auth/me": [401, { detail: {} }], "/api/public/stats": [200, PUBLIC_STATS], "/api/auth/demo-accounts": [200, DEMO_LISTING] });
+    render(<App />);
+    for (const name of DEMO_LABELS) expect(await screen.findByRole("button", { name })).toBeInTheDocument();
+    expect(screen.getByText("One-click demo access · no password")).toBeInTheDocument();
+  });
+});
+
 describe("Session expiry", () => {
   it("a 401 on a signed-in request signs the user out and stops the portal polling", async () => {
     localStorage.removeItem("bridger.theme");
@@ -178,14 +250,14 @@ describe("Session expiry", () => {
           : { detail: {} }), { status: meStatus });
       }
       if (url.startsWith("/api/auth/demo-accounts")) {
-        return new Response(JSON.stringify({ label: "Sandbox accounts · synthetic data", password: "pw", accounts: [] }), { status: 200 });
+        return new Response(JSON.stringify({ label: "Sandbox accounts · synthetic data", demo_login: true, accounts: [] }), { status: 200 });
       }
       // Every portal call fails: the session was cleared (e.g. by a demo reset).
       return new Response(JSON.stringify({ detail: { error: "UNAUTHENTICATED" } }), { status: 401 });
     }));
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument(); // dropped to /login
-    expect(window.location.pathname).toBe("/login");
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument(); // sign-in shown in place
+    expect(window.location.pathname).toBe("/portal/vio");
     const portalCalls = calls.filter((c) => c.startsWith("/api/portal")).length;
     await new Promise((r) => setTimeout(r, 1300));
     expect(calls.filter((c) => c.startsWith("/api/portal")).length).toBe(portalCalls); // no further polling

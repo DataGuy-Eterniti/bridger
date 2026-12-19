@@ -65,6 +65,26 @@ def format_footer(inv: dict) -> list[str]:
     return lines
 
 
+DEMO_ROLE_BY_EMAIL = {"ops@bridger.demo": "BRIDGER_OPS", "kwirs@bridger.demo": "KWIRS",
+                      "vio@bridger.demo": "VIO", "frsc@bridger.demo": "FRSC"}
+
+
+def sign_in(client: httpx.Client, email: str) -> httpx.Response:
+    """Sign in with BRIDGER_PASSWORD / DEMO_ACCOUNT_PASSWORD if one is set; otherwise use one-click demo access
+    (POST /api/auth/demo-login, public demo mode only). No password is built in."""
+    password = os.getenv("BRIDGER_PASSWORD") or os.getenv("DEMO_ACCOUNT_PASSWORD")
+    if password:
+        return client.post("/api/auth/login", json={"email": email, "password": password})
+    role = DEMO_ROLE_BY_EMAIL.get(email.strip().lower())
+    if role is None:
+        raise SystemExit(f"ERROR: set BRIDGER_PASSWORD to sign in as {email}.")
+    r = client.post("/api/auth/demo-login", json={"role": role})
+    if r.status_code == 404:
+        raise SystemExit("ERROR: one-click demo access is off (BRIDGER_PUBLIC_DEMO is not true). Set "
+                         "DEMO_ACCOUNT_PASSWORD in .env and restart the app, or set BRIDGER_PASSWORD.")
+    return r
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run a Bridger investigation and print its timeline.")
     parser.add_argument("application_id")
@@ -85,10 +105,9 @@ def main(argv: list[str] | None = None) -> int:
         body["mode"] = args.mode
     # Sign in to the Bridger Operations workspace (session cookie kept by the client).
     email = os.getenv("BRIDGER_EMAIL", "ops@bridger.demo")
-    password = os.getenv("BRIDGER_PASSWORD") or os.getenv("DEMO_ACCOUNT_PASSWORD") or "bridger-demo-2026"
     with httpx.Client(base_url=args.base_url, timeout=30) as client:
         try:
-            login = client.post("/api/auth/login", json={"email": email, "password": password})
+            login = sign_in(client, email)
         except httpx.HTTPError as exc:
             print(f"ERROR: cannot reach {args.base_url} ({type(exc).__name__}). Is the app running?")
             return 1

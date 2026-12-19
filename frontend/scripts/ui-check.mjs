@@ -7,6 +7,9 @@
 // M6g: orbit node labels never clip (scrollWidth <= clientWidth) and node cards stay inside the orbit at 1280, 1440,
 // 1920 and 375 px; glass event cards show only at >= 1280 px and never overlap the hero copy; the page is scrolled
 // through before full-page screenshots so scroll-revealed sections are captured.
+// Demo access (19 Dec): the server must run with BRIDGER_PUBLIC_DEMO=true. Sign-in uses the one-click
+// "Enter as ... (demo)" buttons (no password). At 375 and 1280 px: buttons on the landing hero, /login and the
+// signed-out /portal/vio and /ops screens; the account form starts collapsed; no password text on any page.
 //
 // Usage (PowerShell, app running):  cd frontend; npm run ui-check
 //   env BRIDGER_URL, UI_MODE=llm|deterministic, UI_THEME=light|dark, UI_OUT (default m6d_ui/<theme>)
@@ -74,7 +77,7 @@ async function checkLandingMotionLayout(browser, width) {
     await page.evaluate(() => window.scrollTo(0, 0));
     clashes = await page.evaluate(() => {
       const hero = document.querySelector("main > section");
-      const copy = [hero.querySelector("h1"), hero.querySelector("h1 + p"), ...hero.querySelectorAll("a"), hero.querySelector("ol")]
+      const copy = [hero.querySelector("h1"), hero.querySelector("h1 + p"), ...hero.querySelectorAll("a"), ...hero.querySelectorAll("button"), hero.querySelector("ol")]
         .filter(Boolean).map((e) => e.getBoundingClientRect());
       const hit = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
       return [...document.querySelectorAll("[data-glass-card]")].flatMap((c, i) =>
@@ -105,12 +108,55 @@ async function checkLoopVideo(page) {
   return `poster first, plays on screen, pauses off screen, ${Math.round(box.width)}x${Math.round(box.height)} px, caption "${caption}"`;
 }
 
-async function signIn(page, agencyName) {
+const DEMO_BUTTONS = ["Enter as Ops (demo)", "Enter as KW-IRS officer (demo)", "Enter as VIO officer (demo)", "Enter as FRSC officer (demo)"];
+const PASSWORD_TEXT = /bridger-demo-|Password for all|DEMO_ACCOUNT_PASSWORD/;
+
+async function signIn(page, button) {
   await page.goto(BASE + "/login");
-  await page.getByRole("button", { name: `Use ${agencyName} demo account` }).click();
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: button, exact: true }).click();
   await page.getByText("Signed in as").first().waitFor();
-  log(`Signed in as "${agencyName}" ->`, new URL(page.url()).pathname);
+  log(`"${button}" ->`, new URL(page.url()).pathname, "(no password typed)");
+}
+
+// One-click demo access at one viewport width (both themes run this).
+async function checkDemoAccess(browser, width) {
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+  await ctx.addInitScript((t) => { try { localStorage.setItem("bridger.theme", t); } catch {} }, THEME);
+  const page = await ctx.newPage();
+  const visibleAll = async () => { for (const name of DEMO_BUTTONS) if (!(await page.getByRole("button", { name, exact: true }).first().isVisible())) throw new Error(`${name} not visible at ${width}px on ${page.url()}`); };
+  const noPassword = async () => { const t = await page.evaluate(() => document.body.innerText); if (PASSWORD_TEXT.test(t)) throw new Error(`Password text on ${page.url()}`); };
+  const out = [];
+  await page.goto(BASE + "/");
+  await page.getByRole("button", { name: DEMO_BUTTONS[0], exact: true }).waitFor();
+  await visibleAll(); await noPassword();
+  out.push(`landing overflow ${await overflow(page)}`);
+  await page.screenshot({ path: new URL(`20_demo_landing_${width}.png`, OUT).pathname.replace(/^\/([A-Za-z]:)/, "$1") });
+  await page.goto(BASE + "/login");
+  await page.getByRole("button", { name: DEMO_BUTTONS[0], exact: true }).waitFor();
+  await visibleAll(); await noPassword();
+  const collapsed = await page.locator("details").evaluate((d) => !d.open);
+  if (!collapsed) throw new Error(`Account form not collapsed at ${width}px`);
+  await shot(page, `21_demo_login_${width}`);
+  await page.getByText("Sign in with an account").click();
+  const formShown = await page.getByLabel("Email").isVisible();
+  out.push(`login overflow ${await overflow(page)}, form collapsed then opens: ${formShown}`);
+  await shot(page, `22_demo_login_form_${width}`);
+  for (const [path, first] of [["/ops", DEMO_BUTTONS[0]], ["/portal/vio", DEMO_BUTTONS[2]]]) {
+    await page.goto(BASE + path);
+    await page.getByRole("heading", { name: "Sign in" }).waitFor();
+    await page.locator("main [data-demo-access] button").first().waitFor();
+    const got = (await page.locator("main [data-demo-access] button").first().innerText()).trim();
+    if (got !== first) throw new Error(`${path}: first button ${got}, expected ${first}`);
+    await noPassword();
+  }
+  await page.getByRole("button", { name: DEMO_BUTTONS[2], exact: true }).click();
+  await page.getByText("Live activity on your system").waitFor(); // the "Signed in as" banner is xl-only
+  const landed = new URL(page.url()).pathname;
+  if (landed !== "/portal/vio") throw new Error(`VIO demo button landed on ${landed}`);
+  out.push(`/portal/vio signed out -> VIO button first -> ${landed} (overflow ${await overflow(page)})`);
+  await shot(page, `23_demo_vio_portal_${width}`);
+  await ctx.close();
+  log(`Demo access ${width}px:`, out.join(" | "));
 }
 
 async function signOut(page) {
@@ -167,12 +213,13 @@ try {
   await page.getByRole("button", { name: "Can the AI change agency records?" }).click();
   log("FAQ item expanded:", await page.getByRole("button", { name: "Can the AI change agency records?" }).getAttribute("aria-expanded"));
   for (const w of [1280, 1440, 1920, 375]) await checkLandingMotionLayout(browser, w);
+  for (const w of [375, 1280]) await checkDemoAccess(browser, w);
 
   // 2. Ops: reset + golden path + 003
   await page.goto(BASE + "/login");
   await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await shot(page, "03_login");
-  await signIn(page, "Bridger Operations");
+  await signIn(page, "Enter as Ops (demo)");
   await page.getByRole("button", { name: "Reset demo" }).click();
   await page.getByRole("button", { name: "Confirm reset" }).click();
   log("Reset demo ->", await page.getByRole("status").filter({ hasText: /Demo reset|limited/ }).first().innerText());
@@ -194,7 +241,7 @@ try {
   await signOut(page);
 
   // 3. VIO portal: record the endorsement
-  await signIn(page, "VIO");
+  await signIn(page, "Enter as VIO officer (demo)");
   await page.getByText("Live activity on your system").waitFor();
   await page.locator("ol[aria-live] li").first().waitFor({ timeout: 10_000 });
   await page.waitForFunction(() => (document.querySelector("input[placeholder='DRV-DEMO-003']")?.value ?? "") !== "");

@@ -141,12 +141,12 @@ function Shell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Only the given workspace may see this route; others go to their own home, signed-out users to /login. */
+/** Only the given workspace may see this route; others go to their own home. Signed-out users see the sign-in
+ *  screen in place (one-click demo buttons on the public demo), so /ops and /portal/* are sign-in pages too. */
 function RequireWorkspace({ agency, children }: { agency: Agency; children: ReactNode }) {
   const { user, loading } = useAuth();
-  const location = useLocation();
   if (loading) return <Loading label="Checking session" />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Login workspace={agency} />;
   if (user.agency !== agency) return <Navigate to={PORTAL_PATH[user.agency]} replace />;
   return <>{children}</>;
 }

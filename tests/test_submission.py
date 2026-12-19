@@ -37,7 +37,7 @@ def test_description_makes_no_unbuilt_claims():
 
 def test_llms_txt_summarises_bridger_for_ai_reviewers():
     text = (ROOT / "frontend" / "public" / "llms.txt").read_text(encoding="utf-8")
-    for needle in ("# Bridger", "Simulated", "synthetic", "ops@bridger.demo", "vio@bridger.demo", "DRV-DEMO-001",
+    for needle in ("# Bridger", "Simulated", "synthetic", "Enter as Ops (demo)", "Enter as VIO officer (demo)", "DRV-DEMO-001",
                    "DRV-DEMO-008", "https://github.com/DataGuy-Eterniti/bridger", "README", "EVALUATION",
                    "AI_USAGE.md", "deterministic"):
         assert needle in text, needle

@@ -12,7 +12,7 @@ You (the participant) do the deployment. Claude Code prepared the files but neve
 - Image defaults:
   - `PORT=7860`
   - `BRIDGER_DATA_DIR=/tmp/bridger-data` (temporary: data resets when the Space restarts)
-  - `BRIDGER_PUBLIC_DEMO=true` (fault injection is locked)
+  - `BRIDGER_PUBLIC_DEMO=true` (one-click demo access on, so judges need no password; fault injection is locked)
   - `DEMO_MAX_LLM_INVESTIGATIONS=25`
 - `SANDBOX_URL` is derived automatically as `http://127.0.0.1:7860/sim`.
 - On every start the app:
@@ -40,7 +40,6 @@ In the Space, go to **Settings** → **Variables and secrets** → **New secret*
 |---|---|---|
 | `OPENROUTER_API_KEY` | the organiser-provided key | AI investigations. Without it, Bridger runs the labelled deterministic fallback. |
 | `SANDBOX_SERVICE_TOKEN` | any long random string (for example from `python -c "import secrets; print(secrets.token_urlsafe(32))"`) | Guards the two sandbox writes. If unset, a random token is generated on each start, which is also fine. |
-| `DEMO_ACCOUNT_PASSWORD` | a password for the four demo accounts (at least 10 characters) | It is shown on the login page so judges can sign in. Do not reuse a real password. |
 
 Do not add the key as a public *variable*: it must be a **secret**.
 
@@ -76,10 +75,11 @@ full window" link there.
 
 1. `https://<your-hf-username>-bridger.hf.space/api/health` returns `{"status":"ok",...}`.
 2. `/` shows the landing page; **Live results** shows numbers (zero after a fresh start).
-3. `/login`: sign in as `ops@bridger.demo` with your `DEMO_ACCOUNT_PASSWORD`.
+3. `/login`: click **Enter as Ops (demo)**. No password is needed (one-click demo access is on because the image
+   sets `BRIDGER_PUBLIC_DEMO=true`).
 4. **Investigate** → DRV-DEMO-001 → **AI agent** → Start. Expected badge: `AI · anthropic/claude-haiku-5.5`,
    then a RESOLVED verdict.
-5. Sign out, sign in as `vio@bridger.demo`. Run DRV-DEMO-003 first as Ops, then record the endorsement in the VIO
+5. Sign out, click **Enter as VIO officer (demo)**. Run DRV-DEMO-003 first as Ops, then record the endorsement in the VIO
    portal. The case resolves.
 6. `/track/DRV-DEMO-001` works without signing in.
 
@@ -96,8 +96,11 @@ Use the `*.hf.space` URL as the **public demo link** in the submission (deadline
   (free Spaces sleep after a period of inactivity). Use **Reset demo** (Ops overview) to start a clean demo.
 - **Sign-up on the public demo:** anyone with the link can create a KW-IRS, VIO or FRSC portal account. Bridger
   Operations accounts are invite-only when `BRIDGER_PUBLIC_DEMO=true` (the image default): sign-up for that
-  workspace is refused with 403 and the sign-up page does not offer it. The seeded `ops@bridger.demo` account still
-  works.
+  workspace is refused with 403 and the sign-up page does not offer it. **Enter as Ops (demo)** still works.
+- **Demo access:** the four "Enter as … (demo)" buttons call `POST /api/auth/demo-login` (public demo only, 30 per
+  client IP per minute). The session is a normal one with that workspace's permissions; audit rows name the
+  workspace. No demo password is needed or shown: `DEMO_ACCOUNT_PASSWORD` is not a Space secret (if unset, a random
+  one is generated at each start).
 - **Fault injection** (`/sim/admin/faults`) is locked on the public demo; the built-in DRV-DEMO-007/008 outages
   still work.
 

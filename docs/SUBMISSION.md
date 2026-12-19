@@ -24,6 +24,9 @@ Bridger is an AI agent that coordinates fragmented public-service workflows. Whe
 | Demo video (≤ 2 min) | `<link>` | pending |
 | Slides (≤ 5, PDF) | `<link>` | pending |
 
+Judges: open the demo link and click a demo button ("Enter as Ops (demo)", or a KW-IRS, VIO or FRSC officer). No
+account or password is needed. Space secret: `OPENROUTER_API_KEY` only (`SANDBOX_SERVICE_TOKEN` optional).
+
 ## Claims check
 
 The description claims only what is built and tested. The tests are in [`tests/`](../tests); live runs are in
