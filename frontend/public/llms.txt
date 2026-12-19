@@ -3,6 +3,14 @@
 > Agentic Governance System for Public Service. An agentic AI coordination layer for government services, built for the Kwara AI Summit 2.0 hackathon
 > (Govern track) by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti), using Claude Code as the implementation agent.
 
+## Links
+
+- Live demo: https://eterniti-bridger.hf.space
+- Demo video: <!-- VIDEO -->coming at submission<!-- /VIDEO -->
+- Pitch deck (PDF): <!-- DECK -->coming at submission<!-- /DECK -->
+- Scenarios: https://eterniti-bridger.hf.space/scenarios
+- Evaluation: https://github.com/DataGuy-Eterniti/bridger/blob/main/results/EVALUATION.md
+
 ## What it is
 
 Bridger sits between agency systems that each work on their own: state revenue (KW-IRS), the Vehicle
@@ -25,7 +33,7 @@ synthetic IDs such as DRV-DEMO-001). No real government system was accessed and 
 
 ## How to try it (public demo)
 
-1. Open the app in a full browser window (sign-in does not work inside an embedded frame).
+1. Open https://eterniti-bridger.hf.space in a full browser window (sign-in does not work inside an embedded frame).
 2. Click a demo button on the landing page or /login. No account or password is needed:
    - "Enter as Ops (demo)": Bridger Operations (run investigations, cases, audit, metrics)
    - "Enter as KW-IRS officer (demo)", "Enter as VIO officer (demo)", "Enter as FRSC officer (demo)": agency

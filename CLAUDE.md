@@ -36,6 +36,10 @@ no other agents committing.
     final "---" footer, and the footer reads "Built by Adeniji Elijah Adetomiwa (@DataGuy-Eterniti)".
     Exception (participant approved, M6d): "Hackathon requirements checklist" and "Judging criteria → evidence"
     sections sit before "Tech stack"; keep their statuses truthful (pending until the evidence exists).
+    Exception (participant approved, 19 Dec submission ticket): under the banner, the one-line description and the
+    links bar (VIDEO / DECK markers, "coming at submission" until filled; mirrored in docs/SUBMISSION.md and llms.txt);
+    a "Results" section after "Live demo" (M8 numbers, copied from results/EVALUATION.md); the "AI agents and tools
+    used" table matching the submission form. `tests/test_links.py` checks links, anchors, localhost and secrets.
 11. Event/organiser logos live only in `docs/assets/event/` (Kwara AI Summit, Ilorin Innovation Hub), plus the
     dark-variant copies in `frontend/public/event/` used by the web footer (participant request, M6c), and are
     used only to credit the hackathon. Never add government or agency seals/logos anywhere (PRD: no official

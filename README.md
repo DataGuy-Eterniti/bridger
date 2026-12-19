@@ -2,6 +2,18 @@
   <img src="docs/assets/bridger-banner.svg" alt="Bridger — Agentic Governance System for Public Service" width="100%">
 </p>
 
+<p align="center">Agentic Governance System for Public Service: an AI agent that investigates KW-IRS, VIO and FRSC record mismatches, fixes routine cases behind a policy gate and routes the rest.</p>
+
+<!-- Links bar (mirrored in docs/SUBMISSION.md and frontend/public/llms.txt). Replace the text between the VIDEO and
+     DECK markers with the link once it exists. -->
+<p align="center">
+  <b>Live demo:</b> <a href="https://eterniti-bridger.hf.space">eterniti-bridger.hf.space</a> ·
+  <b>Demo video:</b> <!-- VIDEO -->coming at submission<!-- /VIDEO --> ·
+  <b>Pitch deck (PDF):</b> <!-- DECK -->coming at submission<!-- /DECK --> ·
+  <b>Scenarios:</b> <a href="https://eterniti-bridger.hf.space/scenarios">eterniti-bridger.hf.space/scenarios</a> ·
+  <b>Evaluation:</b> <a href="results/EVALUATION.md">results/EVALUATION.md</a>
+</p>
+
 <p align="center">
   <img src="https://img.shields.io/badge/Kwara_AI_Summit_2.0-Hackathon-000000?style=for-the-badge&labelColor=000000&color=00C2FF" alt="Kwara AI Summit 2.0 Hackathon">
   <img src="https://img.shields.io/badge/Track-Govern_·_AI_for_Public_Services-000000?style=for-the-badge&labelColor=000000&color=24272D" alt="Govern track">
@@ -21,7 +33,8 @@
 </p>
 
 <p align="center">
-  <a href="#-live-demo"><b>Live demo</b></a> ·
+  <a href="#-live-demo"><b>Try it</b></a> ·
+  <a href="#-results"><b>Results</b></a> ·
   <a href="#-how-it-works"><b>How it works</b></a> ·
   <a href="#-quick-start"><b>Quick start</b></a> ·
   <a href="#-demo-scenarios"><b>Scenarios</b></a> ·
@@ -80,11 +93,20 @@ flowchart LR
 ## ◼ Live demo
 
 <!-- DEMO:START -->
-🔗 **Demo link:** _added when deployed_ · All agency integrations are **simulated** with synthetic records.
+🔗 **Demo:** [eterniti-bridger.hf.space](https://eterniti-bridger.hf.space) · All agency integrations are **simulated** with synthetic records.
 
-**Try it:** open the link, then click a demo button: **Enter as Ops (demo)**, **Enter as KW-IRS officer (demo)**,
-**Enter as VIO officer (demo)** or **Enter as FRSC officer (demo)**. No account and no password are needed. The
-citizen tracker at `/track` needs no sign-in at all.
+### Try it in 30 seconds
+
+1. Open the demo: [eterniti-bridger.hf.space](https://eterniti-bridger.hf.space) (use this direct link; sign-in does not work inside the
+   embedded frame on the Hugging Face Space page).
+2. Click **Enter as Ops (demo)**. No password needed.
+3. Open **Investigate**, pick **DRV-DEMO-001**, choose **AI agent**, then **Start investigation**. Watch the tool calls,
+   the policy gate and the RESOLVED verdict.
+4. Then try **DRV-DEMO-003** (blocked: the VIO endorsement is missing, so the case is routed to VIO), and open the
+   **Scenarios** tab.
+
+The other buttons (**Enter as KW-IRS officer (demo)**, **Enter as VIO officer (demo)**, **Enter as FRSC officer
+(demo)**) open each agency's portal. Public pages (the landing page, `/track` and `/scenarios`) open without signing in.
 
 **Scenarios** (`/scenarios`, no sign-in): an interactive replay of the nine evaluation cases. Pick a case, press Play,
 and watch Bridger query KW-IRS, VIO and FRSC, hit the policy gate (ALLOW or DENY), retry an outage, ignore an injected
@@ -93,6 +115,25 @@ numbers. The steps replay the deterministic workflow; no model is called on that
 
 ![Scenarios page: S08, amounts differ, the policy gate stays shut](results/scenarios_ui/light/00_readme_s08_gate_1440.png)
 <!-- DEMO:END -->
+
+## ◼ Results
+
+<!-- Participant-approved section (19 Dec, submission ticket). Numbers copied from results/EVALUATION.md (M8). -->
+
+Nine labelled synthetic scenarios, one run each: **B** = the deterministic workflow, **C** = the AI agent
+(`anthropic/claude-haiku-5.5` through OpenRouter).
+
+| Measure | B: deterministic workflow | C: AI agent |
+|---|---|---|
+| Scenarios passed (all checks) | 9 / 9 | 9 / 9 |
+| Verdict agreed with the deterministic check | n/a (B is the check) | 9 / 9 |
+| Tool calls, all 9 runs | 90 | 58 |
+| Mean time per investigation | 1.13 s | 8.55 s |
+| Model cost | 0 (no model calls) | USD 0.0264 for 9 runs |
+| Sandbox writes without a policy ALLOW | 0 | 0 |
+
+Full table, check definitions and per-scenario rows: [`results/EVALUATION.md`](results/EVALUATION.md). One run per
+scenario on synthetic data is not statistically significant; see [`research/LIMITATIONS.md`](research/LIMITATIONS.md).
 
 ## ◼ Demo scenarios
 
@@ -131,11 +172,11 @@ numbers. The steps replay the deterministic workflow; no model is called on that
 | How to run it | ✅ done | [Quick start](#-quick-start) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
 | AI agents and tools used | ✅ done | [AI agents and tools used](#-ai-agents-and-tools-used) · [`AI_USAGE.md`](AI_USAGE.md) |
 | Open-source code used | ✅ done | [Open-source used](#-open-source-used) · [`requirements.txt`](requirements.txt) · [`frontend/package.json`](frontend/package.json) |
-| Public GitHub repository | ⏳ pending: the participant pushes | https://github.com/DataGuy-Eterniti/bridger |
-| Public demo link | ⏳ pending: the participant deploys | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
-| Demo video (≤ 2 min) | ⏳ pending | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
-| Slides (≤ 5, PDF) | ⏳ pending | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
-| Title ≤ 80 characters | ✅ 52 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
+| Public GitHub repository | ✅ public | https://github.com/DataGuy-Eterniti/bridger |
+| Public demo link | ✅ live | [eterniti-bridger.hf.space](https://eterniti-bridger.hf.space) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
+| Demo video (≤ 2 min) | ⏳ coming at submission | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Slides (≤ 5, PDF) | ⏳ coming at submission | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Title ≤ 80 characters | ✅ 54 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
 | Description ≤ 600 characters | ✅ 499 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
 
 ## ◼ Judging criteria → evidence
@@ -146,7 +187,7 @@ numbers. The steps replay the deterministic workflow; no model is called on that
 | Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) · AI agent vs deterministic workflow, 9 scenarios, real model runs: [`results/EVALUATION.md`](results/EVALUATION.md) |
 | Innovation | 20% | LLM tool-calling agent ([`backend/agents/`](backend/agents)) guarded by a deterministic policy engine ([`backend/security/policy.py`](backend/security/policy.py)) · automatic recovery ([`backend/recovery/queue.py`](backend/recovery/queue.py)) · scenario tests S01–S14 ([`tests/test_scenarios.py`](tests/test_scenarios.py)) · [`results/m5_live_DRV-DEMO-007.txt`](results/m5_live_DRV-DEMO-007.txt) (outage → retry → resolved) · measured comparison with its limits: [`results/EVALUATION.md`](results/EVALUATION.md) |
 | Feasibility | 15% | Independent agency APIs with separate databases ([`simulations/`](simulations)) reached only over HTTP ([`backend/connectors/`](backend/connectors)) · one-container deployment ([`Dockerfile`](Dockerfile), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) · test suites ([`tests/`](tests), [`frontend/src/test/`](frontend/src/test)) · [CI workflow](.github/workflows/ci.yml) (pytest, Vitest, build, contrast, Docker smoke test, TruffleHog secret scan on every push/PR) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) |
-| Presentation | 15% | UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui)) · demo video and slides (pending) |
+| Presentation | 15% | [Live demo](https://eterniti-bridger.hf.space) · [Scenarios page](https://eterniti-bridger.hf.space/scenarios) · UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui), [`results/scenarios_ui/`](results/scenarios_ui)) · demo video and slides (coming at submission) |
 
 ## ◼ Tech stack
 
@@ -228,11 +269,16 @@ _The sandbox seeds itself on first start. More commands are added as each milest
 
 | Tool | How it was used |
 |---|---|
-| **Claude Code** | Implementation agent: wrote code, tests and docs from milestone tickets. Every change was reviewed and run by the author. |
-| **Claude (chat)** | Planning, PRD review, logo and visual identity, milestone tickets, review of outputs |
-| **OpenRouter** (organiser-provided credit) | Runtime LLM inside Bridger for tool-calling investigations |
-| **Figma AI** | Early logo exploration |
+| **Claude Code** | Implementation and tests: wrote the code, tests and docs from the author's milestone tickets. Every change was reviewed and run by the author. |
+| **Claude in claude.ai** | Architecture, review of outputs, the pitch deck and assets (logo and visual identity), milestone tickets |
+| **OpenRouter runtime agent** | The agent inside Bridger: `anthropic/claude-haiku-5.5`, with `qwen/qwen3-coder` as fallback, through the organisers' key. The key lives only in `.env` / the Space secret, never in the repo. |
+| **FastAPI** | Backend: the Bridger API and the simulated agency APIs |
+| **React / Vite** | Frontend (React, TypeScript, Tailwind CSS, built with Vite) |
 | **Figma Motion** | The landing page's loop animation in "How Bridger works" (`frontend/public/media/`), an original design made and exported by the author |
+| **ffmpeg** | Local screen captures of the UI (not shipped) |
+| **GitHub Actions** | CI: tests, build, contrast, Docker smoke test, secret scan; on-demand evaluation |
+| **Hugging Face Spaces (Docker)** | Hosting of the public demo, one container |
+| **Figma AI** | Early logo exploration |
 
 Full prompt and decision log: [`AI_USAGE.md`](AI_USAGE.md) · Build timeline: [`BUILD_LOG.md`](BUILD_LOG.md)
 
