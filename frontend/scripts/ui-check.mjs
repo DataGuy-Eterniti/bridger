@@ -50,7 +50,20 @@ async function checkLandingMotionLayout(browser, width) {
   await page.getByText("Blocked requests").waitFor();
   // With the participant's loop video present (public/media), section 02 shows the video instead of the orbit.
   let section02;
-  if (await page.locator("[data-loop-video]").count()) {
+  if (await page.locator("[data-landing-player]").count()) {
+    // Section 02 is the Scenarios board + player: autoplays once in view, chips switch case, nothing overflows.
+    const player = page.locator("[data-landing-player]");
+    await player.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(3200);
+    const step = await player.locator("text=/^Step \\d+ of \\d+$/").innerText();
+    if (/^Step 0 /.test(step)) throw new Error(`Landing player did not autoplay at ${width}px (${step})`);
+    const wide = await player.evaluate((el) => el.scrollWidth - el.clientWidth);
+    if (wide > 1) throw new Error(`Landing player overflows by ${wide}px at ${width}px`);
+    await player.getByRole("button", { name: "Sent to VIO" }).click();
+    await player.getByRole("heading", { name: "No driving-test endorsement" }).waitFor();
+    await player.screenshot({ path: new URL(`15_landing_player_${width}.png`, OUT).pathname.replace(/^\/([A-Za-z]:)/, "$1") });
+    section02 = `scenario player autoplayed (${step}), chips switch case, overflow 0`;
+  } else if (await page.locator("[data-loop-video]").count()) {
     section02 = `loop video ${await checkLoopVideo(page)} (orbit replaced by the video)`;
   } else {
     const orbit = page.locator("[data-orbit]");
@@ -201,8 +214,7 @@ try {
       await page.getByRole("heading", { level: 2, name: "Frequently asked questions" }).count());
   log("Grid-net layers on landing:", await page.locator(".grid-net").count());
   log("Landing kickers:", (await page.locator("main p.kicker").allInnerTexts()).map((k) => squash(k, 40)).join(" | "));
-  if (await page.locator("[data-loop-video]").count()) log("Section 02 visual: loop video (public/media), orbit not shown");
-  else log("Orbit:", await page.getByRole("img", { name: /Bridger coordinating/ }).getAttribute("aria-label"));
+  log("Section 02 visual:", (await page.locator("[data-landing-player]").count()) ? "scenario player (loop video / orbit only as fallback)" : "loop video or orbit");
   log("Landing sandbox badges:", await page.getByText("SIMULATED AGENCY DATA · SANDBOX").count(), "| footer event logos:",
       await page.locator("footer img[src^='/event/']").count());
   await shot(page, "01_landing");

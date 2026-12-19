@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import GridNet from "../components/GridNet";
 import HeroEvents from "../components/HeroEvents";
 import { Icon } from "../components/icons";
+import LandingPlayer, { PlayerBoundary } from "../components/LandingPlayer";
 import LoopVideo from "../components/LoopVideo";
 import Orbit from "../components/Orbit";
 import {
@@ -27,7 +28,7 @@ interface PublicStats {
   agencies: { agency: string; status: "UP" | "UNAVAILABLE" }[];
 }
 
-const TOTAL = 6;
+const TOTAL = 5;
 
 function SectionHead({ index, kicker, title, lead, children }: { index: number; kicker: string; title: ReactNode; lead?: ReactNode; children?: ReactNode }) {
   return (
@@ -60,34 +61,20 @@ const PROBLEMS = [
     source: "Premium Times, October 2025", href: "https://www.premiumtimesng.com/news/more-news/830019-reps-move-to-end-prolonged-delays-in-drivers-licence-issuance-commence-investigation.html" },
 ];
 
-const CYCLE = [
-  ["Observe.", "Start from one record and read what it says."],
-  ["Plan.", "Choose the next agency to ask, based on the evidence so far."],
-  ["Act.", "Call real tools against each agency's API."],
-  ["Evaluate.", "Exact, deterministic matching decides what agrees."],
-  ["Adapt.", "Outages queue a bounded retry instead of a guess."],
-  ["Resolve or escalate.", "Fix what policy allows; route the rest to the agency that must act."],
-  ["Re-verify.", "Fresh reads before any case is closed."],
-  ["Record.", "Every step lands in an append-only audit log."],
+/** Triggers that exist in code (backend: investigations.trigger + the recovery worker). */
+const TRIGGERS: [string, string][] = [
+  ["An operations officer", "starts a check from Investigate."],
+  ["A VIO officer at the roadside", "checks a licence; Bridger looks into it."],
+  ["A citizen", "reports on the tracker that their status looks wrong."],
+  ["An agency acts", "for example VIO records a missing endorsement, and Bridger checks again."],
+  ["An agency comes back", "after an outage, and Bridger resumes the check it paused."],
+  ["The stalled-application monitor", "(switched on by Ops) picks up applications stuck for over a day."],
 ];
 
-const ACTIONS: { label: string; icon: () => ReactNode; text: string }[] = [
-  { label: "Investigate", icon: Icon.Investigate, text: "AI chooses the next read" },
-  { label: "Compare", icon: Icon.Compare, text: "Exact ref, amount, application" },
-  { label: "Verify", icon: Icon.Verify, text: "Policy engine, not the model" },
-  { label: "Retry", icon: Icon.Retry, text: "2 / 4 / 8 s, max 3" },
-  { label: "Escalate", icon: Icon.Escalate, text: "Route to the owning agency" },
-  { label: "Re-verify", icon: Icon.Reverify, text: "Fresh reads before closing" },
-  { label: "Resolve", icon: Icon.Resolve, text: "Only the permitted sandbox sync" },
-  { label: "Audit", icon: Icon.Audit, text: "Append-only, every action" },
-];
-
-const RULES = [
-  ["KW-IRS confirms the payment.", "Read in this investigation, less than five minutes old."],
-  ["Reference, amount and application match exactly.", "No fuzzy matching, no identity merges."],
-  ["FRSC still shows the payment as pending.", "Anything else is a conflict, never a write."],
-  ["No duplicate reference, no open conflict case.", "Either one sends the case to a human."],
-  ["The model cannot grant itself permission.", "Its words never reach the policy check; only the application id does."],
+const SAFETY_LINES = [
+  "Only one kind of change, and only after the safety rules say yes.",
+  "Text in agency records is treated as information, never as orders.",
+  "If the AI is unavailable, a labelled backup takes over.",
 ];
 
 const PORTALS = [
@@ -239,21 +226,29 @@ export default function Landing() {
         </p>
       </Section>
 
-      {/* 02 How it works */}
+      {/* 02 See Bridger work (the Scenarios board + player; the loop video only if the player fails) */}
       <Section id="how" reveal>
-        <SectionHead index={2} kicker="How Bridger works" title={<>One agent between three agencies, <span className="text-steel">reaching each over its own API.</span></>} />
-        <div className="cells grid-cols-1 lg:grid-cols-2">
-          <div className="flex items-center justify-center p-6 sm:p-10">
-            <LoopVideo fallback={<Orbit statuses={statuses} />} />
-          </div>
-          <ol className="p-6 sm:p-10">
-            {CYCLE.map(([lead, text], i) => (
-              <li key={lead} className="grid grid-cols-[2.5rem_1fr] gap-2 border-b border-grid py-3 last:border-b-0">
-                <Mono className="text-ion">{String(i + 1).padStart(2, "0")}</Mono>
-                <TwoTone lead={lead}>{text}</TwoTone>
-              </li>
+        <SectionHead index={2} kicker="How Bridger works" title="See Bridger work"
+                     lead={<>Paid at KW-IRS. Still &ldquo;pending&rdquo; at FRSC. Bridger finds out why and fixes it, or sends it to the agency that must act.</>} />
+        <PlayerBoundary fallback={<div className="flex items-center justify-center p-6 sm:p-10"><LoopVideo fallback={<Orbit statuses={statuses} />} /></div>}>
+          <LandingPlayer />
+        </PlayerBoundary>
+        <ul id="safety" className="cells scroll-mt-24 grid-cols-1 border-t border-grid md:grid-cols-3" aria-label="Safety">
+          {SAFETY_LINES.map((line) => (
+            <li key={line} className="flex items-start gap-3 p-5 sm:p-6">
+              <span className="mt-0.5 text-ion"><Icon.Verify /></span>
+              <span className="text-[15px] text-text">{line}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="border-t border-grid p-5 sm:p-8" data-triggers>
+          <p className="label">What starts Bridger</p>
+          <ul className="mt-3 grid gap-x-8 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
+            {TRIGGERS.map(([lead, text]) => (
+              <li key={lead} className="text-[14px] text-steel"><span className="text-text">{lead}</span> {text}</li>
             ))}
-          </ol>
+          </ul>
+          <p className="mt-3 text-[13px] text-muted">Next: check every new payment automatically, nightly sweep.</p>
         </div>
       </Section>
 
@@ -286,44 +281,16 @@ export default function Landing() {
         </div>
       </Section>
 
-      {/* 04 Safety */}
-      <Section id="safety" reveal>
-        <SectionHead index={4} kicker="Safety by design" title={<>Automate the process. <span className="text-steel">Preserve the authority.</span></>}
-                     lead="The language model chooses where to look. Deterministic code decides what is true and what may change." />
-        <div className="cells grid-cols-1 lg:grid-cols-[1.2fr_1fr]">
-          <ul className="cells grid-cols-2 sm:grid-cols-4">
-            {ACTIONS.map((a) => (
-              <li key={a.label} className="flex flex-col gap-3 p-5">
-                <span className="text-ion"><a.icon /></span>
-                <span className="text-[15px] font-medium text-text">{a.label}</span>
-                <span className="text-[12px] text-steel">{a.text}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="p-6 sm:p-8">
-            <p className="label">The one permitted write: payment sync, allowed only if</p>
-            <ol className="mt-4 space-y-4">
-              {RULES.map(([lead, text], i) => (
-                <li key={lead} className="grid grid-cols-[2rem_1fr] gap-2">
-                  <Mono className="text-ion">{String(i + 1).padStart(2, "0")}</Mono>
-                  <TwoTone lead={lead}>{text}</TwoTone>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      </Section>
-
       {/* 05 Results */}
       <Section id="results" reveal>
-        <SectionHead index={5} kicker="Live results" title={<>Counted, <span className="text-steel">not claimed.</span></>}
+        <SectionHead index={4} kicker="Live results" title={<>Counted, <span className="text-steel">not claimed.</span></>}
                      lead="Every number below comes from Bridger's database right now. Sandbox data only; a demo reset sets them back to zero." />
         <LiveResults data={stats.data} error={stats.error} loading={stats.loading} reload={() => void stats.reload()} />
       </Section>
 
       {/* 06 FAQ */}
       <Section id="faq" reveal>
-        <SectionHead index={6} kicker="FAQ" title="Frequently asked questions" />
+        <SectionHead index={5} kicker="FAQ" title="Frequently asked questions" />
         <Faq />
       </Section>
     </>

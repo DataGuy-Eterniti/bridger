@@ -19,7 +19,7 @@ const AGENCY_NAME: Record<string, string> = { KWIRS: "KW-IRS", VIO: "VIO", FRSC:
 const fmtMs = (ms: number | null | undefined) => (ms == null ? "–" : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`);
 const fmtInt = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("en-GB"));
 
-function useTabHidden(): boolean {
+export function useTabHidden(): boolean {
   const [hidden, setHidden] = useState(() => typeof document !== "undefined" && document.hidden);
   useEffect(() => {
     const on = () => setHidden(document.hidden);
@@ -260,7 +260,7 @@ function Connector({ dir, active, tick, className = "" }: { dir: "ltr" | "rtl" |
   );
 }
 
-function Board({ sc, view, speed, playing, reduced }: { sc: Scenario; view: BoardView; speed: 1 | 2; playing: boolean; reduced: boolean }) {
+export function Board({ sc, view, speed, playing, reduced }: { sc: Scenario; view: BoardView; speed: 1 | 2; playing: boolean; reduced: boolean }) {
   const tick = view.revealed.length;
   const on = (a: AgencyKey) => view.pulse.includes(a);
   return (

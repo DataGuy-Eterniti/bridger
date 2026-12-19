@@ -169,6 +169,13 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   Optional `public/media/bridger-loop.webm|.mp4` (+ `bridger-loop-poster.jpg`) replaces the orbit in section 02 only
   when a video/* file is actually served. Grid-net fades over its bottom 25% (mask intersect); never mask the glow
   (a mask clips its blur into a rectangle). ui-check asserts no orbit label clips and cards stay inside the orbit.
+- Landing section 02 (participant ticket 19 Dec, replaces the loop-video slot and the old "Safety by design" section):
+  "See Bridger work" = `components/LandingPlayer.tsx`, the Scenarios `Board` + `playerReducer` (exported from
+  `pages/Scenarios.tsx`, not copied), default S02, autoplays once in view, Play/Replay, chips S02/S03/S13, link to
+  /scenarios; reduced motion = final state. `PlayerBoundary` falls back to the loop video / orbit only if the player
+  throws. Three safety lines (`id="safety"`, the nav anchor) and "What starts Bridger" listing only triggers that exist
+  (Ops, VIO roadside, citizen report, agency action re-check, outage resume, stalled monitor); future work muted.
+  Landing has 5 numbered sections now. ui-check checks the player (autoplay, chips, overflow) in section 02.
 
 ## Event-triggered investigations (built in M6e, participant idea 18 Dec 22:40)
 

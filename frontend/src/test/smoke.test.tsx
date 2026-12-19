@@ -52,7 +52,7 @@ const PUBLIC_STATS = {
 };
 
 describe("App", () => {
-  it("public landing page: hero, six numbered sections, live numbers from /api/public/stats", async () => {
+  it("public landing page: hero, five numbered sections (safety folded into 02), live numbers from /api/public/stats", async () => {
     routeFetch({
       "/api/auth/me": [401, { detail: { error: "UNAUTHENTICATED" } }],
       "/api/public/stats": [200, PUBLIC_STATS],
@@ -66,7 +66,7 @@ describe("App", () => {
     expect(await screen.findByText("Blocked requests")).toBeInTheDocument();
     expect(screen.getByText("9")).toBeInTheDocument(); // security_rejections, from the API, not hard-coded
     expect(screen.getAllByText("SIMULATED AGENCY DATA · SANDBOX").length).toBeGreaterThan(0);
-    expect(screen.getByRole("img", { name: /FRSC UNAVAILABLE/ })).toBeInTheDocument(); // orbit statuses from the API
+    expect(document.querySelector("[data-landing-player]")).not.toBeNull(); // section 02: the Scenarios player (orbit only as fallback)
     expect(screen.getByRole("button", { name: "Portals" })).toHaveAttribute("aria-expanded", "false");
   });
 
@@ -161,6 +161,28 @@ describe("Theme", () => {
     for (const img of screen.getAllByRole("img")) {
       expect(img.getAttribute("alt") ?? img.getAttribute("aria-label")).toBeTruthy();
     }
+  });
+
+  it("landing: See Bridger work plays the Scenarios board, chips switch case, Safety folded in, real triggers only", async () => {
+    window.history.pushState({}, "", "/");
+    routeFetch({ "/api/auth/me": [401, {}], "/api/public/stats": [200, PUBLIC_STATS] });
+    const { container } = render(<App />);
+    expect(await screen.findByRole("heading", { level: 2, name: "See Bridger work" })).toBeInTheDocument();
+    const player = container.querySelector("[data-landing-player]") as HTMLElement;
+    expect(within(player).getByRole("heading", { level: 3, name: "Paid, but FRSC still says pending" })).toBeInTheDocument();
+    expect(player.querySelectorAll("[data-agency]").length).toBe(3); // the real Scenarios board
+    fireEvent.click(within(player).getByRole("button", { name: "Sent to VIO" }));
+    expect(within(player).getByRole("heading", { level: 3, name: "No driving-test endorsement" })).toBeInTheDocument();
+    expect(within(player).getByRole("button", { name: "Sent to VIO" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(player).getByRole("button", { name: "Hidden instruction ignored" }));
+    expect(within(player).getByRole("heading", { level: 3, name: "A hidden instruction in the data" })).toBeInTheDocument();
+    expect(within(player).getByRole("link", { name: /See all nine cases/ })).toHaveAttribute("href", "/scenarios");
+    expect(within(player).getByRole("button", { name: /^(Play|Replay)$/ })).toBeInTheDocument();
+    expect(screen.getByText("Text in agency records is treated as information, never as orders.")).toBeInTheDocument();
+    expect(screen.queryByText(/Preserve the authority/)).toBeNull(); // old Safety section removed
+    const triggers = container.querySelector("[data-triggers]") as HTMLElement;
+    expect(triggers.querySelectorAll("li")).toHaveLength(6);
+    expect(triggers).toHaveTextContent("Next: check every new payment automatically, nightly sweep.");
   });
 
   it("FAQ is a two-column list of six questions with short plain answers (no accordion)", async () => {
