@@ -236,3 +236,13 @@ html[data-motion-paused] *, html[data-motion-paused] *::before, html[data-motion
 @keyframes sc-ltr { from { transform: translateX(-100%); opacity: 1; } to { transform: translateX(300%); opacity: 1; } }
 @keyframes sc-rtl { from { transform: translateX(300%); opacity: 1; } to { transform: translateX(-100%); opacity: 1; } }
 @keyframes sc-down { from { transform: translateY(-100%); opacity: 1; } to { transform: translateY(300%); opacity: 1; } }
+
+/* Judge guide (public demo): soft lime outline on the element a step points at; a teal hairline keeps it visible on
+   the cream page. No animation, so nothing to switch off under reduced motion. */
+[data-guide-hl] {
+  outline: 2px solid var(--ion);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 7px color-mix(in srgb, var(--ion-fill) 55%, transparent);
+  border-radius: 6px;
+  scroll-margin: 96px 0 320px;
+}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, api, post, type AuditEvent, type InvEvent, type Investigation } from "../api";
 import { TriggerChip } from "../components/Triggers";
+import { emitGuide } from "../guide/guideState";
 import {
   AGENCY_LABEL, BrowserFrame, Button, Chip, ErrorBox, Field, Loading, ModeBadge, Mono, PageTitle, Panel, fmtTime,
 } from "../components/ui";
@@ -51,7 +52,7 @@ function TimelineRow({ e }: { e: InvEvent }) {
   const reasons = isPolicy && !allowed ? e.summary?.split(": ").slice(1).join(": ") : null;
   const border = isPolicy ? (allowed ? "border-ok/70" : "border-err/70") : e.type === "TOOL_CALL" ? "border-transparent" : "border-line";
   return (
-    <li className={`grid grid-cols-[2.5rem_1fr] gap-3 border-l-2 py-2 pl-3 sm:grid-cols-[3rem_8rem_1fr] ${border} ${isPolicy ? "bg-carbon" : ""}`}>
+    <li data-guide={allowed ? "policy-allow" : undefined} className={`grid grid-cols-[2.5rem_1fr] gap-3 border-l-2 py-2 pl-3 sm:grid-cols-[3rem_8rem_1fr] ${border} ${isPolicy ? "bg-carbon" : ""}`}>
       <Mono className="text-steel">#{String(e.seq).padStart(2, "0")}</Mono>
       <div className="hidden sm:block">
         <Mono className={e.type === "MODEL_TURN" ? "text-ion" : "text-steel"}>{e.type.replace("_", " ")}</Mono>
@@ -80,7 +81,7 @@ function VerdictCard({ inv }: { inv: Investigation }) {
   const v = inv.verdict;
   if (!v) return <Panel title="Verdict"><p className="text-steel">No verdict recorded ({inv.status}).</p></Panel>;
   return (
-    <Panel title="Verdict" action={<Chip value={v.status} />}>
+    <Panel title="Verdict" action={<span data-guide="verdict-status"><Chip value={v.status} /></span>}>
       <dl className="grid gap-4 sm:grid-cols-2">
         <Field label="Blocking agency">{AGENCY_LABEL[v.blocking_agency] ?? v.blocking_agency}</Field>
         <Field label="Case">
@@ -140,6 +141,7 @@ function Launcher() {
     setError(null);
     try {
       const r = await post<{ id: string }>("/api/investigations", { application_id: app, mode });
+      emitGuide({ kind: "run-started", app, id: r.id });
       navigate(`/investigate/${r.id}`);
     } catch (e) {
       setError(e);
@@ -153,7 +155,7 @@ function Launcher() {
         <legend className="eyebrow mb-3">Synthetic application</legend>
         <div className="grid gap-2 sm:grid-cols-2">
           {SCENARIOS.map((s) => (
-            <label key={s.id}
+            <label key={s.id} data-guide={`app-${s.id}`}
                    className={`flex cursor-pointer gap-3 border p-3 rounded-md ${app === s.id ? "border-ion bg-ion/5" : "border-grid hover:border-line"}`}>
               <input type="radio" name="application" value={s.id} checked={app === s.id} onChange={() => setApp(s.id)}
                      className="mt-1 accent-ion" />
@@ -174,7 +176,7 @@ function Launcher() {
             </button>
           ))}
         </div>
-        <Button onClick={start} disabled={busy}>{busy ? "Starting…" : "Start investigation"}</Button>
+        <Button onClick={start} disabled={busy} guide="start-investigation">{busy ? "Starting…" : "Start investigation"}</Button>
       </div>
       {mode === "deterministic" && (
         <p className="mt-3 text-[13px] text-steel">Deterministic mode runs the same tools in a fixed order. It is labelled DETERMINISTIC FALLBACK — not AI inference.</p>
@@ -210,6 +212,7 @@ function Run({ id }: { id: string }) {
         setInv(current);
         setError(null);
         if (!ACTIVE.has(current.status)) {
+          emitGuide({ kind: "run-ended", app: current.application_id, id: current.id, status: current.verdict?.status ?? null, caseId: current.verdict?.case_id ?? null });
           // one last fetch so no trailing events are missed
           const tail = await api<{ events: InvEvent[] }>(`/api/investigations/${encodeURIComponent(id)}/events?after=${last.current}`);
           if (!stopped && tail.events.length) setEvents((prev) => [...prev, ...tail.events.filter((e) => !prev.some((p) => p.seq === e.seq))]);
@@ -237,6 +240,7 @@ function Run({ id }: { id: string }) {
   const active = inv ? ACTIVE.has(inv.status) : true;
   return (
     <div className="space-y-6">
+     <div data-guide="timeline">
       <BrowserFrame url={`bridger · investigate · ${id}${inv ? ` · ${inv.application_id}` : ""}`}
                     right={inv && <Chip value={inv.status} />}>
        <div className="p-4 sm:p-5">
@@ -264,6 +268,7 @@ function Run({ id }: { id: string }) {
         <div ref={listEnd} />
        </div>
       </BrowserFrame>
+     </div>
       {inv && !active && <VerdictCard inv={inv} />}
       {inv && <PolicyPanel invId={inv.id} refreshKey={events.length} />}
     </div>
@@ -275,7 +280,7 @@ export default function Investigate() {
   return (
     <div className="space-y-6">
       <PageTitle eyebrow="Investigation" title={id ? "Agent run" : "Start an investigation"}>
-        {id && <Link to="/investigate" className="font-mono text-[12px] text-ion hover:underline">New investigation →</Link>}
+        {id && <Link to="/investigate" data-guide="new-investigation" className="font-mono text-[12px] text-ion hover:underline">New investigation →</Link>}
       </PageTitle>
       {id ? <Run id={id} /> : <Launcher />}
     </div>

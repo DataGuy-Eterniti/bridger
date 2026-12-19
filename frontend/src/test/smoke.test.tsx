@@ -162,6 +162,23 @@ describe("Theme", () => {
       expect(img.getAttribute("alt") ?? img.getAttribute("aria-label")).toBeTruthy();
     }
   });
+
+  it("FAQ is a two-column list of six questions with short plain answers (no accordion)", async () => {
+    window.history.pushState({}, "", "/");
+    routeFetch({ "/api/auth/me": [401, {}], "/api/public/stats": [200, PUBLIC_STATS] });
+    const { container } = render(<App />);
+    await screen.findByRole("heading", { level: 2, name: "Frequently asked questions" });
+    const list = container.querySelector("[data-faq]")!;
+    expect(list.className).toContain("md:grid-cols-2");
+    const items = within(list as HTMLElement).getAllByRole("heading", { level: 3 });
+    expect(items).toHaveLength(6);
+    expect(screen.getByRole("heading", { level: 3, name: "Can the AI change agency records?" })).toBeInTheDocument();
+    expect(within(list as HTMLElement).queryAllByRole("button")).toHaveLength(0);
+    for (const p of list.querySelectorAll("p")) {
+      expect(p.textContent!.length).toBeLessThanOrEqual(200);
+      expect(p.textContent).not.toMatch(/deterministic|tool call|policy engine/i);
+    }
+  });
 });
 
 const DEMO_LISTING = {

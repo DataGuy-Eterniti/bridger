@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { emitGuide } from "../guide/guideState";
 import { ApiError, api, post, type Agency, type Authorisation, type Case, type PortalCase, type PortalEvent, type PortalSummary } from "../api";
 import { AGENCY_TITLE } from "../auth";
 import {
@@ -182,7 +183,9 @@ function EndorsementForm({ preset, onDone }: { preset: string; onDone: () => voi
     setError(null);
     setResult(null);
     try {
-      setResult(await post<EndorsementResult>("/api/portal/vio/endorsements", { application_id: app.trim(), certificate_ref: cert.trim().toUpperCase(), note }));
+      const r = await post<EndorsementResult>("/api/portal/vio/endorsements", { application_id: app.trim(), certificate_ref: cert.trim().toUpperCase(), note });
+      setResult(r);
+      emitGuide({ kind: "endorsement-saved", app: r.application_id });
       onDone();
     } catch (err) {
       setError(err);
@@ -192,6 +195,7 @@ function EndorsementForm({ preset, onDone }: { preset: string; onDone: () => voi
   };
   const field = input + " font-mono";
   return (
+    <div data-guide="endorsement-form">
     <Panel title="Record competency endorsement" action={<span className="eyebrow">writes to the VIO sandbox</span>}>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
         <label><span className="eyebrow">Application ID</span><input className={field} value={app} onChange={(e) => setApp(e.target.value)} placeholder="DRV-DEMO-003" required /></label>
@@ -215,6 +219,7 @@ function EndorsementForm({ preset, onDone }: { preset: string; onDone: () => voi
         </div>
       )}
     </Panel>
+    </div>
   );
 }
 

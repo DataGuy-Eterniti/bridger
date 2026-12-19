@@ -210,8 +210,8 @@ try {
   log("Portals menu:", (await page.locator("header li a span.font-medium").allInnerTexts()).join(", "));
   await shot(page, "02_portals_menu", false);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Can the AI change agency records?" }).click();
-  log("FAQ item expanded:", await page.getByRole("button", { name: "Can the AI change agency records?" }).getAttribute("aria-expanded"));
+  log("FAQ grid columns:", await page.locator("[data-faq]").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length),
+      "| items:", await page.locator("[data-faq] > li").count());
   for (const w of [1280, 1440, 1920, 375]) await checkLandingMotionLayout(browser, w);
   for (const w of [375, 1280]) await checkDemoAccess(browser, w);
 

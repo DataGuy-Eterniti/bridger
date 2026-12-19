@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import GridNet from "../components/GridNet";
 import HeroEvents from "../components/HeroEvents";
@@ -99,28 +99,27 @@ const PORTALS = [
 ];
 
 const FAQ = [
-  ["Is Bridger connected to real government systems?", "No. KW-IRS, VIO and FRSC are simulated sandboxes with synthetic records. Bridger talks to them over HTTP exactly as it would to real agency APIs, but no real system was accessed and no endorsement is implied."],
-  ["Does Bridger issue licences or collect payments?", "No. It coordinates records between agencies. Statutory decisions, payments, biometrics and licence production stay with the authorities."],
-  ["What does the AI actually decide?", "Which agency to ask next and how to read the evidence. Matching, permissions and the one allowed write are deterministic code. The model's verdict is stored next to the deterministic check, and disagreements are flagged."],
-  ["Can the AI change agency records?", "Only one thing, in the sandbox: marking an FRSC payment as verified, and only after the policy engine confirms every rule from fresh evidence. Everything else is routed to the agency that owns the record."],
-  ["What happens when an agency system is down?", "Its status becomes unknown, never invalid. Bridger queues a bounded retry and resumes automatically; if the agency stays down, it opens a technical case."],
-  ["What if the AI model is unavailable?", "Bridger switches to a clearly labelled deterministic fallback that runs the same tools in a fixed order. It is never presented as AI output."],
+  ["Is Bridger connected to real government systems?", "No. KW-IRS, VIO and FRSC here are practice copies filled with made-up records. Bridger talks to them the same way it would talk to the real ones."],
+  ["Does Bridger issue licences or collect payments?", "No. It only lines up records between agencies. Payments, tests, photos and licences stay with the agencies."],
+  ["What does the AI actually decide?", "Which agency to ask next and what the answers mean. Fixed rules written in code check the facts, and Bridger flags any time the AI disagrees with them."],
+  ["Can the AI change agency records?", "Only one thing: marking an FRSC payment as verified, and only after every safety rule passes on fresh records. Anything else goes to the agency that owns it."],
+  ["What happens when an agency system is down?", "Bridger treats the record as unknown, not wrong. It tries again a few times on its own, then opens a case for a person if the system stays down."],
+  ["What if the AI model is unavailable?", "Bridger runs the same checks in a fixed order without the AI, and labels the result clearly so it is never mistaken for AI work."],
 ];
 
+/** Two-column list (one column under 768 px): lime check circle, bold question, short plain answer. */
 function Faq() {
-  const [open, setOpen] = useState<number | null>(0);
   return (
-    <ul>
-      {FAQ.map(([q, a], i) => (
-        <li key={q} className="border-b border-grid last:border-b-0">
-          <h3>
-            <button type="button" aria-expanded={open === i} aria-controls={`faq-${i}`} onClick={() => setOpen(open === i ? null : i)}
-                    className="flex w-full items-center justify-between gap-4 px-4 py-5 text-left text-[16px] text-text hover:text-ion sm:px-8">
-              {q}
-              <span className={`shrink-0 text-steel transition-transform ${open === i ? "rotate-180" : ""}`}><Icon.Chevron /></span>
-            </button>
-          </h3>
-          <div id={`faq-${i}`} role="region" hidden={open !== i} className="px-4 pb-6 text-[15px] leading-relaxed text-steel sm:px-8">{a}</div>
+    <ul className="grid gap-x-10 gap-y-8 px-4 py-8 sm:px-8 md:grid-cols-2" data-faq>
+      {FAQ.map(([q, a]) => (
+        <li key={q} className="grid grid-cols-[1.75rem_1fr] gap-3">
+          <span aria-hidden className="mt-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-ionfill text-onion ring-1 ring-ion/40">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+          </span>
+          <div>
+            <h3 className="text-[16px] font-semibold leading-snug text-text">{q}</h3>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-steel">{a}</p>
+          </div>
         </li>
       ))}
     </ul>

@@ -16,15 +16,16 @@ import { Login, Signup } from "./pages/Login";
 import Overview from "./pages/Overview";
 import Portal from "./pages/Portal";
 import Scenarios from "./pages/Scenarios";
+import { GuideButton, GuideCard, GuideEnterVio, GuideProvider } from "./guide/Guide";
 
-type NavItem = { to: string; label: string; end?: boolean };
+type NavItem = { to: string; label: string; end?: boolean; guide?: string };
 
 const OPS_NAV: NavItem[] = [
   { to: "/ops", label: "Overview", end: true },
-  { to: "/investigate", label: "Investigate" },
-  { to: "/cases", label: "Cases" },
+  { to: "/investigate", label: "Investigate", guide: "tab-investigate" },
+  { to: "/cases", label: "Cases", guide: "tab-cases" },
   { to: "/audit", label: "Audit trail" },
-  { to: "/track", label: "Citizen tracker" },
+  { to: "/track", label: "Citizen tracker", guide: "tab-track" },
 ];
 
 function tabsFor(agency: Agency | undefined): NavItem[] {
@@ -43,13 +44,16 @@ function WorkspaceBar() {
         <Kicker index={user ? (user.agency === "BRIDGER_OPS" ? "OPS" : user.agency) : "PUBLIC"}>
           {user ? AGENCY_TITLE[user.agency] : "Public access"}
         </Kicker>
-        <SandboxBadge />
+        <span className="flex flex-wrap items-center gap-2">
+          {user?.agency === "BRIDGER_OPS" && <GuideButton />}
+          <SandboxBadge />
+        </span>
       </div>
       <nav aria-label="Main" className="overflow-x-auto px-2 sm:px-4">
-        <ul className="flex gap-1">
+        <ul className="flex gap-1" data-guide={user?.agency === "BRIDGER_OPS" ? "ops-tabs" : undefined}>
           {tabs.map((t) => (
             <li key={t.to}>
-              <NavLink to={t.to} end={t.end}
+              <NavLink to={t.to} end={t.end} data-guide={t.guide}
                        className={({ isActive }) => `block whitespace-nowrap border-b-2 px-3 py-2.5 text-[14px] ${isActive ? "border-ion text-text" : "border-transparent text-steel hover:text-text"}`}>
                 {t.label}
               </NavLink>
@@ -141,6 +145,7 @@ function Shell({ children }: { children: ReactNode }) {
         {!isLanding && <WorkspaceBar />}
         <main id="main" className={`flex-1 ${isLanding ? "" : "border-b border-grid px-4 py-8 sm:px-6 lg:px-10"}`}>{children}</main>
         <Footer />
+        <GuideCard />
       </div>
     </div>
   );
@@ -163,6 +168,7 @@ export default function App() {
     <ThemeProvider>
     <AuthProvider>
       <BrowserRouter>
+        <GuideProvider>
         <Shell>
           <Routes>
             <Route path="/" element={<Landing />} />
@@ -178,11 +184,13 @@ export default function App() {
             <Route path="/portal/vio" element={<RequireWorkspace agency="VIO"><Portal agency="VIO" /></RequireWorkspace>} />
             <Route path="/portal/frsc" element={<RequireWorkspace agency="FRSC"><Portal agency="FRSC" /></RequireWorkspace>} />
             <Route path="/scenarios" element={<Scenarios />} />
+            <Route path="/guide/vio" element={<GuideEnterVio />} />
             <Route path="/track" element={<Citizen />} />
             <Route path="/track/:id" element={<Citizen />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Shell>
+        </GuideProvider>
       </BrowserRouter>
     </AuthProvider>
     </ThemeProvider>

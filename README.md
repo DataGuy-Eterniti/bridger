@@ -99,7 +99,8 @@ flowchart LR
 
 1. Open the demo: [eterniti-bridger.hf.space](https://eterniti-bridger.hf.space) (use this direct link; sign-in does not work inside the
    embedded frame on the Hugging Face Space page).
-2. Click **Enter as Ops (demo)**. No password needed.
+2. Click **Enter as Ops (demo)**. No password needed. A short guide opens in the bottom-right corner and walks you
+   through the whole loop in 7 steps (the **Guide** button in the Ops header reopens it).
 3. Open **Investigate**, pick **DRV-DEMO-001**, choose **AI agent**, then **Start investigation**. Watch the tool calls,
    the policy gate and the RESOLVED verdict.
 4. Then try **DRV-DEMO-003** (blocked: the VIO endorsement is missing, so the case is routed to VIO), and open the
@@ -108,7 +109,8 @@ flowchart LR
 The other buttons (**Enter as KW-IRS officer (demo)**, **Enter as VIO officer (demo)**, **Enter as FRSC officer
 (demo)**) open each agency's portal. Public pages (the landing page, `/track` and `/scenarios`) open without signing in.
 
-**Scenarios** (`/scenarios`, no sign-in): an interactive replay of the nine evaluation cases. Pick a case, press Play,
+**Scenarios** (`/scenarios`, no sign-in): an interactive replay of the nine evaluation cases. Pick a numbered case,
+press Play, read the agent's answer line by line in plain words,
 and watch Bridger query KW-IRS, VIO and FRSC, hit the policy gate (ALLOW or DENY), retry an outage, ignore an injected
 instruction and end with the verdict. **Compare** shows manual vs deterministic (B) vs AI agent (C) with the real M8
 numbers. The steps replay the deterministic workflow; no model is called on that page.
@@ -243,6 +245,7 @@ cd frontend; npm run dev         # optional hot-reload UI on http://localhost:51
 cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
 cd frontend; npm run capture     # optional: 10 s hero + orbit recordings (needs ffmpeg), results/m6g_ui/
 cd frontend; npm run scenarios:data      # rebuild the /scenarios data from the latest evaluation (no key, no credit)
+cd frontend; npm run ui-check:guide      # optional: walks the judge guide at 375/1280 px (public demo mode), results/guide_ui/
 cd frontend; npm run ui-check:scenarios  # optional: /scenarios check at 375/1280/1440 px, results/scenarios_ui/
 
 # Docker (same single process as the public demo; http://localhost:7860/)

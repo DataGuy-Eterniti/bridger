@@ -41,6 +41,9 @@ synthetic IDs such as DRV-DEMO-001). No real government system was accessed and 
 3. As Operations: Investigate, pick a scenario, choose "AI agent", Start. The live timeline shows each model turn
    and tool call. The verdict is cross-checked against a deterministic assessment.
 4. /track/DRV-DEMO-001 is the public citizen tracker (no account needed).
+   In the public demo, entering Ops opens a 7-step judge guide (bottom right; Guide button in the Ops header):
+   DRV-DEMO-001 fixed, DRV-DEMO-003 sent to VIO, the VIO officer records the endorsement in a new tab, the case
+   closes itself, then Track and Scenarios.
 5. /scenarios (no account needed): interactive replay of the nine evaluation cases (S01-S05, S07, S08, S13, S15):
    agency records side by side, mismatches highlighted, the policy gate (ALLOW/DENY with the rule), outage retries,
    the injected instruction ignored, and a Compare view (manual in words, deterministic B, AI agent C with the M8

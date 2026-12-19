@@ -8,10 +8,11 @@ import { Icon } from "../components/icons";
 import { BUTTON, Button, Chip, Mono, PageTitle, buttonBase } from "../components/ui";
 import { useReducedMotion } from "../motion";
 import {
-  DATA, GROUPS, GROUP_ORDER, ORDERED, delayBefore, derive, initialPlayer, playerReducer,
+  DATA, ORDERED, delayBefore, derive, initialPlayer, playerReducer,
   type AgencyKey, type BoardView, type Scenario, type Step,
 } from "../scenarios/player";
 import { symbolFor, useTheme } from "../theme";
+import { CARD_LINE, outcomeLine, plainLine, questionFor } from "../scenarios/plain";
 
 const DEFAULT = "S02";
 const AGENCY_NAME: Record<string, string> = { KWIRS: "KW-IRS", VIO: "VIO", FRSC: "FRSC", BRIDGER: "Bridger", ALL: "All" };
@@ -74,15 +75,18 @@ export default function Scenarios() {
     <div className="pb-4">
       <PageTitle eyebrow="Replay of a recorded evaluation run · synthetic data" title="Nine cases, one agent" />
       <p className="max-w-3xl text-[16px] text-steel">
-        <span className="text-text">How Bridger works:</span> investigate each agency <Arrow /> policy gate <Arrow /> one safe fix
-        or route to the agency <Arrow /> re-verify <Arrow /> audit.
+        <span className="text-text">How Bridger works:</span> read each agency <Arrow /> ask the safety rules <Arrow /> make one
+        safe fix or send it to the agency that owns it <Arrow /> check again <Arrow /> keep a record.
       </p>
       <p className="mt-2 max-w-3xl text-[13px] text-steel">
-        Steps replay the deterministic workflow (B), recorded from the same scenario on the same synthetic records. The
-        M8 AI run (C, {DATA.meta.model}) kept outcomes and counts only; its numbers are under Compare.
+        The steps replay run B: the same checks in a fixed order, without the AI, on the same made-up records. The AI
+        run (C, {DATA.meta.model}) kept only its outcomes and counts; compare the two under Compare.
       </p>
 
-      <Picker selected={sc} onSelect={(s) => select(s)} />
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-start">
+        <Picker selected={sc} onSelect={(s) => select(s)} />
+        <ChatPanel sc={sc} steps={view.revealed} finished={view.finished} reduced={reduced} />
+      </div>
       <WhatIf onSelect={(s) => select(s, true)} />
 
       <div ref={boardRef} className="scroll-mt-24">
@@ -115,6 +119,12 @@ function Arrow() {
 
 // ------------------------------------------------------------------ picker
 
+const CARD_ICON: Record<string, () => React.JSX.Element> = {
+  S02: Icon.Revenue, S13: Icon.Verify, S04: Icon.Retry, S15: Icon.Licence, S03: Icon.Inspection,
+  S07: Icon.Compare, S08: Icon.Compare, S05: Icon.Retry, S01: Icon.Resolve,
+};
+
+/** Numbered cards "[ 01 / 09 ]" (radio group; arrow keys switch). The selected card has a lime top bar. */
 function Picker({ selected, onSelect }: { selected: Scenario; onSelect: (s: Scenario) => void }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   const move = (e: ReactKeyboardEvent, s: Scenario) => {
@@ -127,32 +137,90 @@ function Picker({ selected, onSelect }: { selected: Scenario; onSelect: (s: Scen
     onSelect(to);
     refs.current[to.id]?.focus();
   };
+  const total = String(ORDERED.length).padStart(2, "0");
   return (
-    <div role="radiogroup" aria-label="Scenarios (arrow keys switch)" className="mt-6 grid gap-4 lg:grid-cols-[2fr_2fr_1fr]">
-      {GROUPS.map((g) => (
-        <div key={g.key} role="group" aria-label={g.title} className="min-w-0">
-          <p className="label">{g.title}</p>
-          <div className={`mt-2 grid gap-2 ${g.key === "ok" ? "" : "sm:grid-cols-2"}`}>
-            {GROUP_ORDER[g.key].map((id) => {
-              const s = ORDERED.find((x) => x.id === id)!;
-              const on = s.id === selected.id;
-              return (
-                <button key={s.id} id={s.anchor} ref={(el) => { refs.current[s.id] = el; }} type="button" role="radio"
-                        aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onSelect(s)} onKeyDown={(e) => move(e, s)}
-                        className={`card flex min-h-[86px] flex-col items-start gap-1.5 rounded-lg border p-3 text-left transition-colors ${
-                          on ? "border-ion ring-1 ring-ion" : "border-line hover:border-steel"}`}>
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <Mono className="text-[12px] text-steel">{s.id}</Mono>
-                    <Chip value={s.outcome.verdict} />
-                  </span>
-                  <span className="text-[14px] font-medium leading-snug text-text">{s.title}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+    <div role="radiogroup" aria-label="Scenarios (arrow keys switch)" className="grid min-w-0 gap-3 sm:grid-cols-2" data-sc-picker>
+      {ORDERED.map((s, i) => {
+        const on = s.id === selected.id;
+        const CardIcon = CARD_ICON[s.id] ?? Icon.Investigate;
+        return (
+          <button key={s.id} id={s.anchor} ref={(el) => { refs.current[s.id] = el; }} type="button" role="radio"
+                  aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onSelect(s)} onKeyDown={(e) => move(e, s)}
+                  className={`card relative flex min-h-[128px] flex-col items-start gap-1.5 overflow-hidden rounded-lg border p-3 pt-4 text-left transition-colors ${
+                    on ? "border-ion" : "border-line hover:border-steel"}`}>
+            {on && <span aria-hidden data-sc-selected-bar className="absolute inset-x-0 top-0 h-1 bg-ionfill" />}
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <Mono className="text-[12px] text-steel">[ {String(i + 1).padStart(2, "0")} / {total} ]</Mono>
+                <span aria-hidden className="text-ion [&_svg]:h-4 [&_svg]:w-4"><CardIcon /></span>
+              </span>
+              <Chip value={s.outcome.verdict} />
+            </span>
+            <span className="text-[15px] font-medium leading-snug text-text">{s.title}</span>
+            <span className="text-[13px] leading-snug text-steel">{CARD_LINE[s.id]}</span>
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+/** Types the newest answer line out; screen readers get the whole line at once. */
+function Typing({ text }: { text: string }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    setN(0);
+    const t = window.setInterval(() => setN((v) => {
+      if (v >= text.length) {
+        window.clearInterval(t);
+        return v;
+      }
+      return v + 2;
+    }), 16);
+    return () => window.clearInterval(t);
+  }, [text]);
+  return (
+    <>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>{text.slice(0, n)}{n < text.length && <span className="text-ion">▍</span>}</span>
+    </>
+  );
+}
+
+/** Chat-style live panel: the question, then one plain answer line per replayed step, ending with the outcome. */
+function ChatPanel({ sc, steps, finished, reduced }: { sc: Scenario; steps: Step[]; finished: boolean; reduced: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { theme } = useTheme();
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof el.scrollTo === "function") el.scrollTo({ top: el.scrollHeight, behavior: reduced ? "auto" : "smooth" });
+    else el.scrollTop = el.scrollHeight;
+  }, [steps.length, finished, reduced]);
+  return (
+    <section aria-labelledby="sc-chat" className="card min-w-0 overflow-hidden rounded-lg border border-line lg:sticky lg:top-4" data-sc-chat>
+      <header className="flex items-center gap-2 border-b border-line bg-carbon px-4 py-2.5">
+        <img src={symbolFor(theme)} alt="" className="h-5 w-5" />
+        <h2 id="sc-chat" className="font-mono text-[12px] uppercase tracking-[0.08em] text-text">Bridger agent · Replay · synthetic data</h2>
+      </header>
+      <div ref={ref} className="h-[24rem] space-y-3 overflow-y-auto p-4" tabIndex={0} aria-label="Agent answer">
+        <p className="ml-auto w-fit max-w-[88%] rounded-lg rounded-br-sm bg-ionfill px-3 py-2 text-[14px] text-onion">{questionFor(sc)}</p>
+        <div className="w-fit max-w-[94%] rounded-lg rounded-bl-sm border border-line bg-surface px-3 py-2 text-[14px] text-text">
+          {steps.length === 0 ? (
+            <p className="text-steel">Press Play (or Space) to see the answer.</p>
+          ) : (
+            <ol aria-live="polite" className="space-y-1.5" data-sc-answer>
+              {steps.map((s, i) => (
+                <li key={`${sc.id}-${i}`} className="leading-snug">
+                  {i === steps.length - 1 && !reduced && !finished ? <Typing text={plainLine(s, sc)} /> : plainLine(s, sc)}
+                </li>
+              ))}
+            </ol>
+          )}
+          {finished && <p className="mt-2 border-t border-grid pt-2 font-medium" data-sc-outcome-line>{outcomeLine(sc)}</p>}
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -6,6 +6,7 @@
   "scripts": {
     "scenarios:data": "cd .. && python -m scripts.build_scenarios_data",
     "ui-check:scenarios": "node scripts/scenarios-check.mjs",
+    "ui-check:guide": "node scripts/guide-check.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

@@ -186,6 +186,22 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - Sandbox DBs reseed on startup when their seed file changes (seed fingerprint in `seed_meta`).
 - No fines, offences or enforcement wording anywhere (PRD non-goal).
 
+## Judge guide and plain-language pass (built 19 Dec, participant ticket)
+
+- Public demo only (`demo_login` on). `src/guide/guideState.ts` (pure reducer, `targetsFor`, copy; localStorage
+  `bridger.guide.v1`, synced across tabs by the storage event) + `src/guide/Guide.tsx` (provider, bottom-right card /
+  "Guide · step N of 7" pill, Esc minimises, highlights `[data-guide=…]` with `data-guide-hl` and scrolls targets clear
+  of the card). Opens the first time someone enters Ops; "Guide" button in the Ops header reopens it.
+- Pages report progress with `emitGuide` (Investigate run started / ended, VIO endorsement saved). Step 5 opens
+  `/guide/vio` in a new tab (demo-login as VIO). That swaps the browser's one session cookie, so at step 6 the Ops tab,
+  on focus, re-enters as Ops (demo-login) and opens the resolved case. Step 1 offers the existing demo reset when
+  DRV-DEMO-001/003 already have investigations.
+- Landing FAQ is a two-column list (lime check circle, bold question, plain answer); Scenarios picker is numbered cards
+  "[ 01 / 09 ]" with a chat-style panel (`src/scenarios/plain.ts`: one plain line per replay step). User-facing copy in
+  these parts avoids "deterministic", "tool call", "policy ALLOW" without a plain explanation.
+- `npm run ui-check:guide` (UI_THEME, BRIDGER_URL, UI_WIDTHS) walks the guide for real in deterministic mode ->
+  `results/guide_ui/<theme>/`.
+
 ## Scenarios page (built 19 Dec, participant ticket)
 
 - `/scenarios` (public, top nav "Scenarios"; "Track" left the top nav but `/track` stays linked from the hero, the

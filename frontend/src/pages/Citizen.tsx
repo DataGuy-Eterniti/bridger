@@ -67,7 +67,7 @@ export default function Citizen() {
   return (
     <div className="max-w-3xl">
       <PageTitle eyebrow="Citizen tracker" title="Track your licence application" />
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+      <form onSubmit={submit} data-guide="track-search" className="flex flex-wrap items-end gap-3">
         <label className="flex-1 min-w-[14rem]">
           <span className="eyebrow">Application ID</span>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="DRV-DEMO-001" autoComplete="off"

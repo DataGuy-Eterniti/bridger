@@ -216,3 +216,43 @@ describe("Scenarios page", () => {
     expect(screen.getAllByRole("link", { name: "Track an application" }).length).toBeGreaterThan(0); // footer
   });
 });
+
+describe("Scenarios plain-language cards and live panel", () => {
+  it("every step of every scenario has a plain answer line with no jargon, and every card has a line", async () => {
+    const { CARD_LINE, plainLine, questionFor, outcomeLine } = await import("../scenarios/plain");
+    for (const sc of DATA.scenarios) {
+      expect(CARD_LINE[sc.id]).toBeTruthy();
+      expect(questionFor(sc)).toContain(sc.application_id);
+      expect(outcomeLine(sc)).toContain(sc.outcome.next);
+      for (const st of sc.steps) {
+        const line = plainLine(st, sc);
+        expect(line).not.toBe(st.text); // a plain line was written for every kind of step in the data
+        expect(line).not.toMatch(/deterministic|tool call|policy allow|policy deny|_/i);
+      }
+    }
+  });
+
+  it("numbered cards [ 01 / 09 ], lime bar on the selected one; the chat answers line by line and ends with the outcome", async () => {
+    stubApi();
+    window.history.pushState({}, "", "/scenarios#s02");
+    const view = render(<App />);
+    const s02 = await screen.findByRole("radio", { name: /Paid, but FRSC still says pending/ });
+    expect(s02).toHaveTextContent("[ 01 / 09 ]");
+    expect(screen.getByRole("radio", { name: /Everything agrees/ })).toHaveTextContent("[ 09 / 09 ]");
+    expect(s02.querySelector("[data-sc-selected-bar]")).not.toBeNull();
+    expect(screen.getByRole("radio", { name: /Everything agrees/ }).querySelector("[data-sc-selected-bar]")).toBeNull();
+
+    const chat = screen.getByRole("region", { name: "Bridger agent · Replay · synthetic data" });
+    expect(within(chat).getByText("Why is DRV-DEMO-001 still pending at FRSC?")).toBeInTheDocument();
+    const sc = get("S02");
+    const forward = screen.getByRole("button", { name: "Step forward" });
+    fireEvent.click(forward);
+    fireEvent.click(forward);
+    expect(chat.querySelectorAll("[data-sc-answer] li")).toHaveLength(2);
+    for (let i = 2; i < sc.steps.length; i++) fireEvent.click(forward);
+    expect(chat.querySelectorAll("[data-sc-answer] li")).toHaveLength(sc.steps.length);
+    expect(within(chat).getByText(`Outcome: ${sc.outcome.next}`)).toBeInTheDocument();
+    expect(chat).toHaveTextContent("the one allowed fix");
+    view.unmount();
+  });
+});

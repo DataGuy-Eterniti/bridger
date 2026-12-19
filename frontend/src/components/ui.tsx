@@ -262,13 +262,13 @@ export const buttonBase =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap border px-4 py-2 text-[14px] font-medium rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Button({
-  children, onClick, variant = "primary", disabled, type = "button", ariaLabel,
+  children, onClick, variant = "primary", disabled, type = "button", ariaLabel, guide,
 }: {
   children: ReactNode; onClick?: () => void; variant?: "primary" | "ghost" | "danger"; disabled?: boolean;
-  type?: "button" | "submit"; ariaLabel?: string;
+  type?: "button" | "submit"; ariaLabel?: string; guide?: string;
 }) {
   return (
-    <button type={type} onClick={onClick} disabled={disabled} aria-label={ariaLabel} className={`${buttonBase} ${BUTTON[variant]}`}>
+    <button type={type} onClick={onClick} disabled={disabled} aria-label={ariaLabel} data-guide={guide} className={`${buttonBase} ${BUTTON[variant]}`}>
       {children}
     </button>
   );
