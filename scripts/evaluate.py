@@ -149,6 +149,10 @@ async def _run_one(app_id: str, requested: str, trigger: str) -> dict[str, Any]:
         "duration_ms": duration_ms,
         "frsc_before": before.get(app_id), "frsc_after": after.get(app_id),
         "other_frsc_changed": sorted(a for a in after if a != app_id and after[a] != before.get(a)),
+        # Ordered step results for the /scenarios replay (scripts/build_scenarios_data.py). Results only: no tool
+        # arguments, no model text beyond the one-line recorded summaries.
+        "steps": [{"type": e["type"], "tool": e["tool"], "outcome": e["outcome"], "summary": e["summary"]}
+                  for e in events if e["type"] in ("TOOL_RESULT", "DECISION", "ERROR")],
     }
 
 

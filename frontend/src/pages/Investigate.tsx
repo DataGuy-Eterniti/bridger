@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, api, post, type AuditEvent, type InvEvent, type Investigation } from "../api";
 import { TriggerChip } from "../components/Triggers";
 import {
@@ -129,7 +129,8 @@ function PolicyPanel({ invId, refreshKey }: { invId: string; refreshKey: number 
 
 function Launcher() {
   const navigate = useNavigate();
-  const [app, setApp] = useState("DRV-DEMO-001");
+  const [params] = useSearchParams(); // /investigate?app=DRV-DEMO-005 (from the Scenarios page "Run it live")
+  const [app, setApp] = useState(() => SCENARIOS.find((s) => s.id === params.get("app"))?.id ?? "DRV-DEMO-001");
   const [mode, setMode] = useState<"llm" | "deterministic">("llm");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

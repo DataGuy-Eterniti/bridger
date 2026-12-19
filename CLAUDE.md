@@ -182,6 +182,21 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
 - Sandbox DBs reseed on startup when their seed file changes (seed fingerprint in `seed_meta`).
 - No fines, offences or enforcement wording anywhere (PRD non-goal).
 
+## Scenarios page (built 19 Dec, participant ticket)
+
+- `/scenarios` (public, top nav "Scenarios"; "Track" left the top nav but `/track` stays linked from the hero, the
+  Portals menu "Citizen tracker", the mobile menu and the footer). `src/pages/Scenarios.tsx`, pure player
+  `src/scenarios/player.ts` (reducer + `derive`), data `src/data/scenarios.json` (committed; regenerate with
+  `npm run scenarios:data` = `python -m scripts.build_scenarios_data`, no key, no credit).
+- Data truth: B/C metrics come from the latest `results/evaluation_*.json`. The M8 C run stored no step list, so the
+  steps are a deterministic replay (B) recorded by the builder, whose tool-call count must equal the M8 B count
+  (builder exits 1 otherwise); the page says so. `evaluate.py` now records `steps`, and the builder prefers C steps
+  when present. DENY gates for S07/S08/S05 come from the real `evaluate_reconciliation` on fresh reads of the seeds
+  (labelled "evaluated"; those runs never attempted a write). Only hand-written text: titles, stories, "next", manual.
+- No layout shift (fixed note/status slots), reduced motion = all steps shown, timers pause while the tab is hidden,
+  "Run it live" only when `demo_login` is on (demo-login as Ops, `/investigate?app=`; never auto-starts a run).
+  `npm run ui-check:scenarios` (UI_THEME, BRIDGER_URL) -> `results/scenarios_ui/<theme>/`.
+
 ## Deployment (participant decision, 18 Dec 13:30)
 
 - The final app runs as ONE process for free hosting (Hugging Face Spaces, Docker): a single FastAPI app on
@@ -361,6 +376,8 @@ cd frontend; npm run build                             # outputs frontend/dist
 cd frontend; npm test                                  # Vitest smoke tests
 cd frontend; npm run ui-check                          # drive the UI in local Edge (playwright-core), app must run
 cd frontend; npm run capture                           # 10 s hero + orbit screen captures (local ffmpeg), app must run
+cd frontend; npm run scenarios:data                    # rebuild src/data/scenarios.json from the latest evaluation (no credit)
+cd frontend; npm run ui-check:scenarios                # /scenarios check at 375/1280/1440 (UI_THEME=light|dark), app must run
 ```
 Paths: entrypoint `backend/app.py`, Bridger core `backend/`, agencies `simulations/`, scripts `scripts/`,
 tests `tests/`, databases `data/*.db` (git-ignored), synthetic seed files `data/synthetic/`.

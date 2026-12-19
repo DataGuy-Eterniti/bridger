@@ -220,6 +220,7 @@ describe("One-click demo access (public demo)", () => {
       const view = render(<App />);
       expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
       expect(screen.getByText(eyebrow, { selector: "p" })).toBeInTheDocument();
+      await screen.findByRole("button", { name: first }); // the demo listing loads after the heading
       const buttons = await within(document.querySelector("main [data-demo-access]") as HTMLElement).findAllByRole("button");
       expect(buttons.map((b) => b.textContent)[0]).toBe(first);
       expect(window.location.pathname).toBe(path);

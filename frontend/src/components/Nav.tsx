@@ -116,7 +116,7 @@ export default function Nav() {
                     className={`${link} inline-flex items-center gap-1 ${portalsOpen ? "text-text" : ""}`}>
               Portals <span className={`transition-transform ${portalsOpen ? "rotate-180" : ""}`}><Icon.Chevron /></span>
             </button>
-            <NavLink to="/track" className={({ isActive }) => `${link} ${isActive ? "text-text" : ""}`}>Track</NavLink>
+            <NavLink to="/scenarios" className={({ isActive }) => `${link} ${isActive ? "text-text" : ""}`}>Scenarios</NavLink>
           </nav>
           <div className="hidden items-center gap-2 lg:flex"><ThemeToggle /><Account /></div>
           <div className="flex items-center gap-2 lg:hidden">
@@ -136,6 +136,7 @@ export default function Nav() {
           <div className="border-t border-grid lg:hidden">
             <nav aria-label="Mobile" className="flex flex-col px-2 py-2">
               {SECTIONS.map((s) => <Link key={s.hash} to={{ pathname: "/", hash: s.hash }} className={link}>{s.label}</Link>)}
+              <Link to="/scenarios" className={link}>Scenarios</Link>
               <Link to="/track" className={link}>Track an application</Link>
             </nav>
             <p className="label border-t border-grid px-4 pt-3">Portals</p>

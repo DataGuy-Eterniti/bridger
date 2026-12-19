@@ -215,3 +215,24 @@ html[data-motion-paused] *, html[data-motion-paused] *::before, html[data-motion
 @keyframes pulse { 50% { opacity: 0.35; } }
 @keyframes travel-x { from { transform: translateX(-10%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateX(110%); opacity: 0; } }
 @keyframes travel-y { from { transform: translateY(-10%); opacity: 0; } 10% { opacity: 1; } 90% { opacity: 1; } to { transform: translateY(110%); opacity: 0; } }
+
+/* Scenarios replay board (/scenarios): connectors hub -> agency, pulse, policy gate. Transform/opacity only;
+   static under prefers-reduced-motion (the active connector still highlights). */
+.sc-conn { position: relative; overflow: hidden; background: var(--lines); border-radius: 1px; }
+.sc-conn[data-active] { background: color-mix(in srgb, var(--ion) 45%, var(--lines)); }
+.sc-pulse { position: absolute; opacity: 0; border-radius: 9999px; }
+.sc-conn-h .sc-pulse { top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, var(--ion), transparent); }
+.sc-conn-v .sc-pulse { left: 0; right: 0; top: 0; height: 34%; background: linear-gradient(180deg, transparent, var(--ion), transparent); }
+.sc-gate-bar { transform: translateX(0); }
+.sc-gate[data-state="ALLOW"] .sc-gate-l { transform: translateX(-9px); }
+.sc-gate[data-state="ALLOW"] .sc-gate-r { transform: translateX(9px); }
+@media (prefers-reduced-motion: no-preference) {
+  .sc-conn[data-active][data-dir="ltr"] .sc-pulse { animation: sc-ltr var(--sc-dur, 0.9s) ease-out both; }
+  .sc-conn[data-active][data-dir="rtl"] .sc-pulse { animation: sc-rtl var(--sc-dur, 0.9s) ease-out both; }
+  .sc-conn[data-active][data-dir="down"] .sc-pulse { animation: sc-down var(--sc-dur, 0.9s) ease-out both; }
+  .sc-in { animation: step-in 0.35s ease-out both; }
+  .sc-gate-bar { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+}
+@keyframes sc-ltr { from { transform: translateX(-100%); opacity: 1; } to { transform: translateX(300%); opacity: 1; } }
+@keyframes sc-rtl { from { transform: translateX(300%); opacity: 1; } to { transform: translateX(-100%); opacity: 1; } }
+@keyframes sc-down { from { transform: translateY(-100%); opacity: 1; } to { transform: translateY(300%); opacity: 1; } }

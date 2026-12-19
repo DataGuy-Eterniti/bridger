@@ -87,6 +87,11 @@ export const PAIRS: [string, string, number, string][] = [
   ["text", "page+glass", 4.5, "glass card event text"],
   ["secondary", "page+glass", 4.5, "glass card ILLUSTRATION label"],
   ["ion", "page", 3, "hero key word (large text)"],
+  // Scenarios replay board: mismatched fields sit on the pending tint; the hub is a glass card.
+  ["text", "warn-bg", 4.5, "scenario field value on the mismatch highlight"],
+  ["secondary", "warn-bg", 4.5, "scenario field label on the mismatch highlight"],
+  ["warn", "warn-bg", 4.5, "scenario mismatch note"],
+  ["ok", "surface", 4.5, "scenario 'updated after policy ALLOW' note"],
 ];
 
 export function checkTheme(tokens: Tokens): { pair: string; ratio: number; min: number; ok: boolean }[] {

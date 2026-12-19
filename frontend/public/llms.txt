@@ -33,6 +33,10 @@ synthetic IDs such as DRV-DEMO-001). No real government system was accessed and 
 3. As Operations: Investigate, pick a scenario, choose "AI agent", Start. The live timeline shows each model turn
    and tool call. The verdict is cross-checked against a deterministic assessment.
 4. /track/DRV-DEMO-001 is the public citizen tracker (no account needed).
+5. /scenarios (no account needed): interactive replay of the nine evaluation cases (S01-S05, S07, S08, S13, S15):
+   agency records side by side, mismatches highlighted, the policy gate (ALLOW/DENY with the rule), outage retries,
+   the injected instruction ignored, and a Compare view (manual in words, deterministic B, AI agent C with the M8
+   numbers). Steps replay the deterministic workflow; no model is called on that page. Deep links: /scenarios#s08.
 
 If the model is unavailable (missing key, spend limit, demo cap), runs use a clearly labelled
 "DETERMINISTIC FALLBACK — not AI inference". It is never presented as AI output.

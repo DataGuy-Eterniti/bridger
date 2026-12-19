@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import type { Agency } from "./api";
 import { AGENCY_TITLE, AuthProvider, PORTAL_PATH, useAuth } from "./auth";
 import { ThemeProvider, eventLogo, logoFor, useTheme } from "./theme";
@@ -15,6 +15,7 @@ import Landing from "./pages/Landing";
 import { Login, Signup } from "./pages/Login";
 import Overview from "./pages/Overview";
 import Portal from "./pages/Portal";
+import Scenarios from "./pages/Scenarios";
 
 type NavItem = { to: string; label: string; end?: boolean };
 
@@ -75,6 +76,10 @@ function Footer() {
             API was accessed and no endorsement is implied.
           </p>
           <div className="mt-4"><SandboxBadge /></div>
+          <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+            <Link to="/scenarios" className="text-ion hover:underline">Scenarios</Link>
+            <Link to="/track" className="text-ion hover:underline">Track an application</Link>
+          </p>
         </div>
         <div className="p-6 sm:p-8">
           <p className="label">Acknowledgements</p>
@@ -172,6 +177,7 @@ export default function App() {
             <Route path="/portal/kwirs" element={<RequireWorkspace agency="KWIRS"><Portal agency="KWIRS" /></RequireWorkspace>} />
             <Route path="/portal/vio" element={<RequireWorkspace agency="VIO"><Portal agency="VIO" /></RequireWorkspace>} />
             <Route path="/portal/frsc" element={<RequireWorkspace agency="FRSC"><Portal agency="FRSC" /></RequireWorkspace>} />
+            <Route path="/scenarios" element={<Scenarios />} />
             <Route path="/track" element={<Citizen />} />
             <Route path="/track/:id" element={<Citizen />} />
             <Route path="*" element={<Navigate to="/" replace />} />

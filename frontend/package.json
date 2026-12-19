@@ -4,6 +4,8 @@
   "version": "0.6.0",
   "type": "module",
   "scripts": {
+    "scenarios:data": "cd .. && python -m scripts.build_scenarios_data",
+    "ui-check:scenarios": "node scripts/scenarios-check.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",

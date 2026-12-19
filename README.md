@@ -85,6 +85,13 @@ flowchart LR
 **Try it:** open the link, then click a demo button: **Enter as Ops (demo)**, **Enter as KW-IRS officer (demo)**,
 **Enter as VIO officer (demo)** or **Enter as FRSC officer (demo)**. No account and no password are needed. The
 citizen tracker at `/track` needs no sign-in at all.
+
+**Scenarios** (`/scenarios`, no sign-in): an interactive replay of the nine evaluation cases. Pick a case, press Play,
+and watch Bridger query KW-IRS, VIO and FRSC, hit the policy gate (ALLOW or DENY), retry an outage, ignore an injected
+instruction and end with the verdict. **Compare** shows manual vs deterministic (B) vs AI agent (C) with the real M8
+numbers. The steps replay the deterministic workflow; no model is called on that page.
+
+![Scenarios page: S08, amounts differ, the policy gate stays shut](results/scenarios_ui/light/00_readme_s08_gate_1440.png)
 <!-- DEMO:END -->
 
 ## ◼ Demo scenarios
@@ -106,7 +113,8 @@ citizen tracker at `/track` needs no sign-in at all.
 | S14 | Server restart mid-retry | Resumes without duplicate action | ✅ |
 | S15 | Roadside verification, officer-triggered | VIO checks a licence (DRV-DEMO-010 renewal) → Bridger investigates → policy-checked sync → FRSC marks the renewal valid → re-verify → resolved; VIO sees a minimal result | ✅ |
 
-⬜ not yet verified · ✅ verified by automated test · AI agent vs deterministic workflow on S01–S05, S07, S08, S13, S15 (one real run each): [`results/EVALUATION.md`](results/EVALUATION.md)
+⬜ not yet verified · ✅ verified by automated test · AI agent vs deterministic workflow on S01–S05, S07, S08, S13, S15 (one real run each): [`results/EVALUATION.md`](results/EVALUATION.md) · replay them step by step on the
+`/scenarios` page
 <!-- SCENARIOS:END -->
 
 ## ◼ Hackathon requirements checklist
@@ -193,6 +201,8 @@ cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
 cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
 cd frontend; npm run capture     # optional: 10 s hero + orbit recordings (needs ffmpeg), results/m6g_ui/
+cd frontend; npm run scenarios:data      # rebuild the /scenarios data from the latest evaluation (no key, no credit)
+cd frontend; npm run ui-check:scenarios  # optional: /scenarios check at 375/1280/1440 px, results/scenarios_ui/
 
 # Docker (same single process as the public demo; http://localhost:7860/)
 docker build -t bridger:local .
