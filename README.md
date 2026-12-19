@@ -102,7 +102,7 @@ flowchart LR
 | S14 | Server restart mid-retry | Resumes without duplicate action | ✅ |
 | S15 | Roadside verification, officer-triggered | VIO checks a licence (DRV-DEMO-010 renewal) → Bridger investigates → policy-checked sync → FRSC marks the renewal valid → re-verify → resolved; VIO sees a minimal result | ✅ |
 
-⬜ not yet verified · ✅ verified by automated test · Results: [`results/EVALUATION.md`](results/EVALUATION.md)
+⬜ not yet verified · ✅ verified by automated test · AI agent vs deterministic workflow on S01–S05, S07, S08, S13, S15 (one real run each): [`results/EVALUATION.md`](results/EVALUATION.md)
 <!-- SCENARIOS:END -->
 
 ## ◼ Hackathon requirements checklist
@@ -130,9 +130,9 @@ flowchart LR
 
 | Criterion | Weight | Where to look |
 |---|---:|---|
-| Real-world impact | 25% | [The problem](#-the-problem) (cited sources and limits) · [`docs/PRD.md`](docs/PRD.md) · citizen tracker and agency portals ([`results/m6c_ui/`](results/m6c_ui)) |
-| Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) |
-| Innovation | 20% | LLM tool-calling agent ([`backend/agents/`](backend/agents)) guarded by a deterministic policy engine ([`backend/security/policy.py`](backend/security/policy.py)) · automatic recovery ([`backend/recovery/queue.py`](backend/recovery/queue.py)) · scenario tests S01–S14 ([`tests/test_scenarios.py`](tests/test_scenarios.py)) · [`results/m5_live_DRV-DEMO-007.txt`](results/m5_live_DRV-DEMO-007.txt) (outage → retry → resolved) |
+| Real-world impact | 25% | [The problem](#-the-problem) (cited sources and limits) · [`docs/PRD.md`](docs/PRD.md) · citizen tracker and agency portals ([`results/m6c_ui/`](results/m6c_ui)) · evidence register and limits: [`research/REFERENCES.md`](research/REFERENCES.md), [`research/LIMITATIONS.md`](research/LIMITATIONS.md) |
+| Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) · AI agent vs deterministic workflow, 9 scenarios, real model runs: [`results/EVALUATION.md`](results/EVALUATION.md) |
+| Innovation | 20% | LLM tool-calling agent ([`backend/agents/`](backend/agents)) guarded by a deterministic policy engine ([`backend/security/policy.py`](backend/security/policy.py)) · automatic recovery ([`backend/recovery/queue.py`](backend/recovery/queue.py)) · scenario tests S01–S14 ([`tests/test_scenarios.py`](tests/test_scenarios.py)) · [`results/m5_live_DRV-DEMO-007.txt`](results/m5_live_DRV-DEMO-007.txt) (outage → retry → resolved) · measured comparison with its limits: [`results/EVALUATION.md`](results/EVALUATION.md) |
 | Feasibility | 15% | Independent agency APIs with separate databases ([`simulations/`](simulations)) reached only over HTTP ([`backend/connectors/`](backend/connectors)) · one-container deployment ([`Dockerfile`](Dockerfile), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) · test suites ([`tests/`](tests), [`frontend/src/test/`](frontend/src/test)) · [CI workflow](.github/workflows/ci.yml) (pytest, Vitest, build, contrast, Docker smoke test, TruffleHog secret scan on every push/PR) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) |
 | Presentation | 15% | UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui)) · demo video and slides (pending) |
 
@@ -182,6 +182,7 @@ python -m scripts.run_investigation DRV-DEMO-007   # transient outage: automatic
 python -m pytest -q              # test suite (no server needed, spends no model credit)
 python -m pytest -m live -q      # optional: one real OpenRouter investigation (spends credit)
 python -m scripts.evaluate        # 9 scenario fixtures, deterministic mode only (no key) -> results\evaluation\
+python -m scripts.evaluate --mode both   # B deterministic vs C AI agent, one real run each (spends credit) -> results\EVALUATION.md
 cd frontend; npm test            # frontend smoke tests (Vitest)
 cd frontend; npm run dev         # optional hot-reload UI on http://localhost:5173 (proxies to :8000)
 cd frontend; npm run ui-check    # optional: Edge walkthrough (landing, golden path, VIO endorsement), results/m6c_ui/
@@ -235,7 +236,7 @@ FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the
 - [x] M6b Agency portals (sign-in, KW-IRS / VIO / FRSC workspaces)
 - [x] M6c Visual redesign (public landing page, grid design system)
 - [x] M7 Cases, audit and permissions
-- [ ] M8 Scenario evaluation
+- [x] M8 Scenario evaluation (AI agent vs deterministic workflow: [`results/EVALUATION.md`](results/EVALUATION.md))
 <!-- STATUS:END -->
 
 ## ◼ Limitations

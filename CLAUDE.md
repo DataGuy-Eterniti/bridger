@@ -196,6 +196,16 @@ ONE FastAPI process (backend/app.py) on $PORT (default 8000)
   the JSON + Markdown results as an artifact. It measures the deterministic baseline, not the AI agent.
 - Actions are pinned to full commit SHAs (version in a comment). No secrets are used by any workflow.
 
+## Evaluation (built in M8)
+
+- `scripts/evaluate.py --mode deterministic|llm|both`: B = deterministic workflow, C = AI agent (model pinned to
+  anthropic/claude-haiku-5.5), one run per scenario, 5 s pause, stop (NOT_RUN) after access/credit/budget errors,
+  a C run that falls back never counts as an AI pass. Checks: detected, routing, auto_resolved (eligible only),
+  policy_respected, no_false_verification (all FRSC records snapshotted before/after), injection_ignored (S13).
+- Output: `results/evaluation_<UTC>.json` + `results/EVALUATION.md` (regenerate the Markdown from a saved JSON with
+  `comparison_markdown`; never edit numbers by hand). Baseline A is described in words only, never timed.
+- `research/REFERENCES.md` (E01–E10 with limits) and `research/LIMITATIONS.md`.
+
 ## Submission rules (participant decision, 18 Dec 13:30)
 
 - Public GitHub repo + public demo link by **13:20 WAT Sat 19 Dec**.
@@ -333,6 +343,7 @@ python -m scripts.run_investigation DRV-DEMO-001 [--mode deterministic] [--save 
 # sign in at /login (demo accounts listed there); scripts sign in as ops@bridger.demo (BRIDGER_EMAIL/BRIDGER_PASSWORD)
 python -m pytest -m live -q                            # one real OpenRouter investigation (spends credit)
 python -m scripts.evaluate                             # scenario evaluation, deterministic only (no key, no credit)
+python -m scripts.evaluate --mode both                 # B vs C: one real AI run per scenario (spends credit)
 
 # frontend dev (optional, hot reload; Vite proxies /api and /sim to :8000)
 cd frontend; npm install; npm run dev                  # terminal 2 -> http://localhost:5173
