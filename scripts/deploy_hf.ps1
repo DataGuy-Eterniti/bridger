@@ -69,11 +69,14 @@ Expand-Archive -Path $zip -DestinationPath $export
 Remove-Item $zip
 
 # 3. Trim what the Space does not need; Space README.
-$drop = @("results\m6_ui", "results\m6b_ui", "results\m6c_ui", "docs\transcripts", "tests")
+$drop = @("docs\transcripts", "tests")
 foreach ($d in $drop) {
     $p = Join-Path $export $d
     if (Test-Path $p) { Remove-Item -Recurse -Force $p }
 }
+# All UI screenshot / screen-capture folders (results\m6*_ui, ...): evidence for the repo, not needed by the Space.
+Get-ChildItem -Path (Join-Path $export "results") -Directory -Filter "*_ui" -ErrorAction SilentlyContinue |
+    ForEach-Object { Remove-Item -Recurse -Force $_.FullName }
 Copy-Item (Join-Path $repo "deploy\huggingface\README.md") (Join-Path $export "README.md") -Force
 
 # Second safety net on the exported tree itself.

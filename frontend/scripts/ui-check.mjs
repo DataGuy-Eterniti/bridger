@@ -45,20 +45,27 @@ async function checkLandingMotionLayout(browser, width) {
   const page = await ctx.newPage();
   await page.goto(BASE + "/");
   await page.getByText("Blocked requests").waitFor();
-  const orbit = page.locator("[data-orbit]");
-  await orbit.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(300);
-  const r = await page.evaluate(() => {
-    const o = document.querySelector("[data-orbit]").getBoundingClientRect();
-    return [...document.querySelectorAll("[data-orbit-node]")].map((n) => {
-      const b = n.getBoundingClientRect();
-      const l = n.querySelector("[data-orbit-label]");
-      return { text: l.textContent.trim(), clipped: l.scrollWidth > l.clientWidth,
-               inside: b.left >= o.left - 0.5 && b.top >= o.top - 0.5 && b.right <= o.right + 0.5 && b.bottom <= o.bottom + 0.5 };
+  // With the participant's loop video present (public/media), section 02 shows the video instead of the orbit.
+  let section02;
+  if (await page.locator("[data-loop-video]").count()) {
+    section02 = `loop video ${await checkLoopVideo(page)} (orbit replaced by the video)`;
+  } else {
+    const orbit = page.locator("[data-orbit]");
+    await orbit.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const o = document.querySelector("[data-orbit]").getBoundingClientRect();
+      return [...document.querySelectorAll("[data-orbit-node]")].map((n) => {
+        const b = n.getBoundingClientRect();
+        const l = n.querySelector("[data-orbit-label]");
+        return { text: l.textContent.trim(), clipped: l.scrollWidth > l.clientWidth,
+                 inside: b.left >= o.left - 0.5 && b.top >= o.top - 0.5 && b.right <= o.right + 0.5 && b.bottom <= o.bottom + 0.5 };
+      });
     });
-  });
-  const bad = r.filter((n) => n.clipped || !n.inside);
-  if (r.length !== 3 || bad.length) throw new Error(`Orbit layout at ${width}px: ${JSON.stringify(r)}`);
+    const bad = r.filter((n) => n.clipped || !n.inside);
+    if (r.length !== 3 || bad.length) throw new Error(`Orbit layout at ${width}px: ${JSON.stringify(r)}`);
+    section02 = `orbit labels ${r.map((n) => n.text).join(" | ")} -> none clipped, all inside the orbit`;
+  }
   const cards = page.locator("[data-glass-card]");
   const shown = await cards.first().isVisible();
   if (shown !== width >= 1280) throw new Error(`Glass cards visible=${shown} at ${width}px`);
@@ -75,9 +82,27 @@ async function checkLandingMotionLayout(browser, width) {
     });
     if (clashes.length) throw new Error(`Glass cards overlap hero copy at ${width}px: ${clashes.join(", ")}`);
   }
-  log(`${width} px: orbit labels`, r.map((n) => n.text).join(" | "), "-> none clipped, all inside the orbit",
-      "| glass cards:", shown ? "shown, no overlap with hero copy" : "hidden");
+  log(`${width} px:`, section02, "| glass cards:", shown ? "shown, no overlap with hero copy" : "hidden");
   await ctx.close();
+}
+
+// Loop video in section 02: muted, looped, inline, preload none, decorative, poster first, plays only on screen.
+async function checkLoopVideo(page) {
+  const video = page.locator("[data-loop-video] video");
+  const attrs = await video.evaluate((v) => ({ muted: v.muted, loop: v.loop, inline: v.playsInline, preload: v.preload,
+    poster: v.getAttribute("poster"), hidden: v.getAttribute("aria-hidden"), paused: v.paused, t: v.currentTime }));
+  if (!attrs.muted || !attrs.loop || !attrs.inline || attrs.preload !== "none" || !attrs.poster || attrs.hidden !== "true" || !attrs.paused || attrs.t !== 0)
+    throw new Error(`Loop video attributes before scrolling: ${JSON.stringify(attrs)}`);
+  const caption = await page.locator("[data-loop-video] figcaption").innerText();
+  if (!/illustrative animation/i.test(caption)) throw new Error(`Loop video caption: ${caption}`);
+  await page.evaluate(() => document.querySelector("[data-loop-video]").scrollIntoView({ block: "center" }));
+  await page.waitForFunction(() => { const v = document.querySelector("[data-loop-video] video"); return !v.paused && v.currentTime > 0.5; }, null, { timeout: 15_000 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForFunction(() => document.querySelector("[data-loop-video] video").paused, null, { timeout: 5_000 });
+  const box = await page.locator("[data-loop-video]").boundingBox();
+  const vw = await page.evaluate(() => window.innerWidth);
+  if (box.x < 0 || box.x + box.width > vw) throw new Error(`Loop video outside the viewport: ${JSON.stringify(box)}`);
+  return `poster first, plays on screen, pauses off screen, ${Math.round(box.width)}x${Math.round(box.height)} px, caption "${caption}"`;
 }
 
 async function signIn(page, agencyName) {
@@ -130,7 +155,8 @@ try {
       await page.getByRole("heading", { level: 2, name: "Frequently asked questions" }).count());
   log("Grid-net layers on landing:", await page.locator(".grid-net").count());
   log("Landing kickers:", (await page.locator("main p.kicker").allInnerTexts()).map((k) => squash(k, 40)).join(" | "));
-  log("Orbit:", await page.getByRole("img", { name: /Bridger coordinating/ }).getAttribute("aria-label"));
+  if (await page.locator("[data-loop-video]").count()) log("Section 02 visual: loop video (public/media), orbit not shown");
+  else log("Orbit:", await page.getByRole("img", { name: /Bridger coordinating/ }).getAttribute("aria-label"));
   log("Landing sandbox badges:", await page.getByText("SIMULATED AGENCY DATA · SANDBOX").count(), "| footer event logos:",
       await page.locator("footer img[src^='/event/']").count());
   await shot(page, "01_landing");

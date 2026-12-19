@@ -215,12 +215,13 @@ _The sandbox seeds itself on first start. More commands are added as each milest
 | **Claude (chat)** | Planning, PRD review, logo and visual identity, milestone tickets, review of outputs |
 | **OpenRouter** (organiser-provided credit) | Runtime LLM inside Bridger for tool-calling investigations |
 | **Figma AI** | Early logo exploration |
+| **Figma Motion** | The landing page's loop animation in "How Bridger works" (`frontend/public/media/`), an original design made and exported by the author |
 
 Full prompt and decision log: [`AI_USAGE.md`](AI_USAGE.md) · Build timeline: [`BUILD_LOG.md`](BUILD_LOG.md)
 
 ## ◼ Open-source used
 
-FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the OpenRouter client), pytest, pytest-asyncio, React, React Router, Vite, Tailwind CSS, TypeScript, Vitest, Testing Library, jsdom, playwright-core (drives a locally installed Microsoft Edge for the UI check). Fonts: Geist and IBM Plex Mono via Google Fonts (SIL Open Font License; Inter named only as a fallback). Badges: shields.io, skillicons.dev. Full versions are pinned in `requirements.txt` and `frontend/package.json`.
+FastAPI, Uvicorn, Pydantic, httpx, python-dotenv, OpenAI Python SDK (used as the OpenRouter client), pytest, pytest-asyncio, React, React Router, Vite, Tailwind CSS, TypeScript, Vitest, Testing Library, jsdom, playwright-core (drives a locally installed Microsoft Edge for the UI check), ffmpeg (optional, local only: encodes the UI screen captures; not shipped). Fonts: Geist and IBM Plex Mono via Google Fonts (SIL Open Font License; Inter named only as a fallback). Badges: shields.io, skillicons.dev. Full versions are pinned in `requirements.txt` and `frontend/package.json`.
 
 ## ◼ Build status
 

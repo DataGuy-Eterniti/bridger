@@ -86,11 +86,11 @@ try {
     }
   });
 
-  // Orbit in "How Bridger works": ring turns, pulses, hub glow, live status dots.
-  await page.locator("[data-orbit]").scrollIntoViewIfNeeded();
-  await page.evaluate(() => document.querySelector("[data-orbit]").scrollIntoView({ block: "center" }));
+  // Section 02 "How Bridger works": the loop video when present (public/media), otherwise the orbit.
+  const target = (await page.locator("[data-loop-video]").count()) ? "[data-loop-video]" : "[data-orbit]";
+  await page.evaluate((sel) => document.querySelector(sel).scrollIntoView({ block: "center" }), target);
   await page.waitForTimeout(900);
-  await record(page, "orbit", (ms) => page.waitForTimeout(ms));
+  await record(page, target === "[data-orbit]" ? "orbit" : "loop_video", (ms) => page.waitForTimeout(ms));
 } finally {
   await browser.close();
 }
