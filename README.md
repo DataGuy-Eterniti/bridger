@@ -8,8 +8,8 @@
      DECK markers with the link once it exists. -->
 <p align="center">
   <b>Live demo:</b> <a href="https://eterniti-bridger.hf.space">eterniti-bridger.hf.space</a> ·
-  <b>Demo video:</b> <!-- VIDEO -->coming at submission<!-- /VIDEO --> ·
-  <b>Pitch deck (PDF):</b> <!-- DECK -->coming at submission<!-- /DECK --> ·
+  <b>Demo video:</b> <!-- VIDEO --><a href="https://drive.google.com/file/d/1F7KWgFKzBAXhO61dADFjnJrNuuG7PO9u/view">Google Drive</a><!-- /VIDEO --> ·
+  <b>Pitch deck (PDF):</b> <!-- DECK --><a href="https://drive.google.com/file/d/1JtbSb_wZethzqHBNrfcDqGTpTNPdLksY/view?usp=sharing">Google Drive</a><!-- /DECK --> ·
   <b>Scenarios:</b> <a href="https://eterniti-bridger.hf.space/scenarios">eterniti-bridger.hf.space/scenarios</a> ·
   <b>Evaluation:</b> <a href="results/EVALUATION.md">results/EVALUATION.md</a>
 </p>
@@ -174,8 +174,8 @@ scenario on synthetic data is not statistically significant; see [`research/LIMI
 | Open-source code used | ✅ done | [Open-source used](#-open-source-used) · [`requirements.txt`](requirements.txt) · [`frontend/package.json`](frontend/package.json) |
 | Public GitHub repository | ✅ public | https://github.com/DataGuy-Eterniti/bridger |
 | Public demo link | ✅ live | [eterniti-bridger.hf.space](https://eterniti-bridger.hf.space) · [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) |
-| Demo video (≤ 2 min) | ⏳ coming at submission | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
-| Slides (≤ 5, PDF) | ⏳ coming at submission | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Demo video (≤ 2 min) | ✅ added | [Demo video (Google Drive)](https://drive.google.com/file/d/1F7KWgFKzBAXhO61dADFjnJrNuuG7PO9u/view) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| Slides (≤ 5, PDF) | ✅ added | [Pitch deck (PDF, Google Drive)](https://drive.google.com/file/d/1JtbSb_wZethzqHBNrfcDqGTpTNPdLksY/view?usp=sharing) · [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
 | Title ≤ 80 characters | ✅ 54 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
 | Description ≤ 600 characters | ✅ 499 characters | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) · [`tests/test_submission.py`](tests/test_submission.py) |
 
@@ -187,7 +187,7 @@ scenario on synthetic data is not statistically significant; see [`research/LIMI
 | Building with AI agents | 25% | [`AI_USAGE.md`](AI_USAGE.md) · [`BUILD_LOG.md`](BUILD_LOG.md) · [`CLAUDE.md`](CLAUDE.md) · live AI investigation timelines in [`results/`](results) (`m4_live_*.txt`, `m5_live_*.txt`) · [`docs/transcripts/`](docs/transcripts) (pending) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) · AI agent vs deterministic workflow, 9 scenarios, real model runs: [`results/EVALUATION.md`](results/EVALUATION.md) |
 | Innovation | 20% | LLM tool-calling agent ([`backend/agents/`](backend/agents)) guarded by a deterministic policy engine ([`backend/security/policy.py`](backend/security/policy.py)) · automatic recovery ([`backend/recovery/queue.py`](backend/recovery/queue.py)) · scenario tests S01–S14 ([`tests/test_scenarios.py`](tests/test_scenarios.py)) · [`results/m5_live_DRV-DEMO-007.txt`](results/m5_live_DRV-DEMO-007.txt) (outage → retry → resolved) · measured comparison with its limits: [`results/EVALUATION.md`](results/EVALUATION.md) |
 | Feasibility | 15% | Independent agency APIs with separate databases ([`simulations/`](simulations)) reached only over HTTP ([`backend/connectors/`](backend/connectors)) · one-container deployment ([`Dockerfile`](Dockerfile), [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)) · test suites ([`tests/`](tests), [`frontend/src/test/`](frontend/src/test)) · [CI workflow](.github/workflows/ci.yml) (pytest, Vitest, build, contrast, Docker smoke test, TruffleHog secret scan on every push/PR) · [evaluation workflow](.github/workflows/evaluate.yml) (on demand: [`scripts/evaluate.py`](scripts/evaluate.py) runs the 9 scenario fixtures in deterministic mode, no key, results uploaded as an artifact) |
-| Presentation | 15% | [Live demo](https://eterniti-bridger.hf.space) · [Scenarios page](https://eterniti-bridger.hf.space/scenarios) · UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui), [`results/scenarios_ui/`](results/scenarios_ui)) · demo video and slides (coming at submission) |
+| Presentation | 15% | [Live demo](https://eterniti-bridger.hf.space) · [Scenarios page](https://eterniti-bridger.hf.space/scenarios) · UI screenshots ([`results/m6c_ui/`](results/m6c_ui), [`results/m6d_ui/`](results/m6d_ui), [`results/scenarios_ui/`](results/scenarios_ui)) · [pitch deck (PDF)](https://drive.google.com/file/d/1JtbSb_wZethzqHBNrfcDqGTpTNPdLksY/view?usp=sharing) · [demo video](https://drive.google.com/file/d/1F7KWgFKzBAXhO61dADFjnJrNuuG7PO9u/view) |
 
 ## ◼ Tech stack
 

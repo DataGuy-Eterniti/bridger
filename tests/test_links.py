@@ -79,7 +79,8 @@ def test_links_bar_is_mirrored(doc):
         m = re.search(rf"<!-- {marker} -->(.*?)<!-- /{marker} -->", text)
         assert m, marker
         # Until filled in, a placeholder text, never a broken link.
-        assert m.group(1).strip() == "coming at submission" or m.group(1).strip().startswith("https://")
+        value = m.group(1).strip()
+        assert value == "coming at submission" or re.fullmatch(r'https://\S+|<a href="https://[^"]+">[^<]+</a>', value)
 
 
 def test_readme_opens_with_the_one_line_description():

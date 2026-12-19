@@ -6,8 +6,8 @@
 ## Links
 
 - Live demo: https://eterniti-bridger.hf.space
-- Demo video: <!-- VIDEO -->coming at submission<!-- /VIDEO -->
-- Pitch deck (PDF): <!-- DECK -->coming at submission<!-- /DECK -->
+- Demo video: <!-- VIDEO -->https://drive.google.com/file/d/1F7KWgFKzBAXhO61dADFjnJrNuuG7PO9u/view<!-- /VIDEO -->
+- Pitch deck (PDF): <!-- DECK -->https://drive.google.com/file/d/1JtbSb_wZethzqHBNrfcDqGTpTNPdLksY/view?usp=sharing<!-- /DECK -->
 - Scenarios: https://eterniti-bridger.hf.space/scenarios
 - Evaluation: https://github.com/DataGuy-Eterniti/bridger/blob/main/results/EVALUATION.md
 
