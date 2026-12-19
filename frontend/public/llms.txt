@@ -72,5 +72,7 @@ Every investigation records its trigger and actor; it is shown in timelines, cas
 - Build log (time-stamped tickets, commands, exact test results, defects): BUILD_LOG.md
 - Live AI investigation timelines: results/m4_live_*.txt, results/m5_live_*.txt, results/m6e_live_DRV-DEMO-010.txt
 - UI walkthrough screenshots: results/m6c_ui/, results/m6d_ui/
-- Scenario evaluation: results/EVALUATION.md (pending: milestone M8)
+- Scenario evaluation (M8): results/EVALUATION.md. 9 synthetic scenarios, one run each: deterministic workflow
+  9/9 and AI agent (anthropic/claude-haiku-5.5) 9/9, verdict agreed with the deterministic check 9/9, USD 0.0264
+  for the 9 AI runs. Single run per scenario, not statistically significant.
 - Tests: tests/ (pytest, incl. tests/test_scenarios.py for S01–S14), frontend/src/test/ (Vitest)
