@@ -109,6 +109,25 @@ flowchart LR
 The other buttons (**Enter as KW-IRS officer (demo)**, **Enter as VIO officer (demo)**, **Enter as FRSC officer
 (demo)**) open each agency's portal. Public pages (the landing page, `/track` and `/scenarios`) open without signing in.
 
+### Screenshots
+
+Dark theme, 1280 px, synthetic data. Click an image for the full size.
+
+<table>
+<tr>
+<td width="50%" valign="top"><b>1. Judge guide: one click in, step by step</b><br><a href="docs/assets/screens/01-judge-guide.webp"><img src="docs/assets/screens/01-judge-guide.webp" alt="Bridger Ops overview in dark theme with the judge guide card open at step 1 of 7, welcoming the operations officer" width="100%"></a></td>
+<td width="50%" valign="top"><b>2. Agent run: reads 3 agencies, gets approval, fixes</b><br><a href="docs/assets/screens/02-agent-run-resolved.webp"><img src="docs/assets/screens/02-agent-run-resolved.webp" alt="DRV-DEMO-001 investigation timeline with the approved FRSC payment fix outlined and the verdict marked RESOLVED" width="100%"></a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>3. Not allowed to fix: sent to VIO</b><br><a href="docs/assets/screens/03-blocked-sent-to-vio.webp"><img src="docs/assets/screens/03-blocked-sent-to-vio.webp" alt="DRV-DEMO-003 investigation: the case is routed to VIO and the verdict is BLOCKED with VIO as the blocking agency" width="100%"></a></td>
+<td width="50%" valign="top"><b>4. VIO officer acts, case closes itself</b><br><a href="docs/assets/screens/04-vio-case-closes.webp"><img src="docs/assets/screens/04-vio-case-closes.webp" alt="VIO portal after the officer records the missing endorsement for DRV-DEMO-003; Bridger re-checks and the case is RESOLVED" width="100%"></a></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><b>5. Nine test cases, replayed in plain words</b><br><a href="docs/assets/screens/05-scenarios-plain-words.webp"><img src="docs/assets/screens/05-scenarios-plain-words.webp" alt="Scenarios page with nine numbered case cards and a chat panel where the agent explains each step in plain words" width="100%"></a></td>
+<td width="50%" valign="top"><b>6. Results: 9/9 cases, about 3 US cents in total</b><br><sub>One case shown (S02); totals for all nine are in <a href="#-results">Results</a>.</sub><br><a href="docs/assets/screens/06-results-compare.webp"><img src="docs/assets/screens/06-results-compare.webp" alt="Compare view for one case: fixed-order run and AI agent both RESOLVED, with tool calls, time, tokens and cost from the recorded evaluation" width="100%"></a></td>
+</tr>
+</table>
+
 **Scenarios** (`/scenarios`, no sign-in): an interactive replay of the nine evaluation cases. Pick a numbered case,
 press Play, read the agent's answer line by line in plain words,
 and watch Bridger query KW-IRS, VIO and FRSC, hit the policy gate (ALLOW or DENY), retry an outage, ignore an injected

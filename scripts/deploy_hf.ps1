@@ -95,7 +95,7 @@ try {
     & git lfs version *> $null
     if ($LASTEXITCODE -ne 0) { throw "Git LFS is required (Hugging Face rejects plain-git binary files). Install Git for Windows with LFS." }
     Invoke-Git lfs install --local | Out-Null
-    Invoke-Git lfs track "*.png" "*.jpg" "*.jpeg" "*.gif" "*.ico" "*.pdf" "*.woff" "*.woff2" "*.mp4" "*.webm" | Out-Null
+    Invoke-Git lfs track "*.png" "*.jpg" "*.jpeg" "*.gif" "*.webp" "*.ico" "*.pdf" "*.woff" "*.woff2" "*.mp4" "*.webm" | Out-Null
     Invoke-Git add .gitattributes | Out-Null
     Invoke-Git add --all | Out-Null
     $name = ((Invoke-Git -C $repo config user.name) | Select-Object -First 1).ToString()
